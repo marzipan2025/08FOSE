@@ -344,6 +344,9 @@ struct CenterPanel: View {
                 cellHero: cellHero,
                 indexEntries: vm.showFontIndex ? FontIndex.entries(for: displayedFamilies) : nil
             )
+            // Pin to the measured size so the grid can never settle narrower
+            // than the panel (GeometryReader top-leads a child that does).
+            .frame(width: geo.size.width, height: geo.size.height)
             .onAppear {
                 vm.maxColumns = computed
                 vm.gridViewportHeight = geo.size.height
@@ -508,11 +511,17 @@ private struct FontGridScroll: View {
             // moved out of the ScrollView, the probe can't find the scroller
             // and offset restore silently no-ops.
             .background(ScrollOffsetPersistence(key: Self.scrollOffsetKey))
+            // Take the full proposed width rather than the grid's ideal width.
+            // On macOS 26 a vertical ScrollView inside an HStack sized itself
+            // to its content's ideal width (≈ columns × a cell's ideal width),
+            // leaving a large empty band on the right of the list.
+            .frame(maxWidth: .infinity)
             .padding(.vertical, Theme.gridPadding)
             .padding(.trailing, Theme.gridPadding)
             .padding(.leading, indexEntries == nil ? Theme.gridPadding : 0)
             .padding(.bottom, 48)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .coordinateSpace(name: "fontGridScroll")
         .scrollContentBackground(.hidden)
         .overlay {
