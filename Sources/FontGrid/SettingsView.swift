@@ -123,6 +123,8 @@ struct SettingsOverlay: View {
     // the oldest whenever a release adds one, rather than collapsing this to a
     // lone string.
     private static let releaseNotes: [(version: String, note: String)] = [
+        ("0.9.2",
+         "On some Macs with macOS 26, the font list left an empty band on the right. It now fills the window."),
         ("0.9.1",
          "Light and Dark can now follow your Mac: turn on Match system appearance in Settings. Light wallpaper 3 is softer, and buttons and search take on Liquid Glass on macOS 26."),
         ("0.9.0",
@@ -131,8 +133,6 @@ struct SettingsOverlay: View {
          "The export button on each weight now copies too: PNG as an image, SVG as editable vectors. Saves go straight to Downloads."),
         ("0.8.27",
          "⌘-click any glyph in a font's detail to add it to every weight's sample, even ones with no character of their own."),
-        ("0.8.26",
-         "Darker accent text and grey font names make small text easier to read. Some wallpapers now bring their own accent."),
     ]
 
     var body: some View {
