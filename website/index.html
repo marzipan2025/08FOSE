@@ -43,8 +43,8 @@ article p{max-width:39ch;margin:14px auto 26px}
 .download{display:inline-flex;align-items:center;justify-content:center;gap:19px;background:var(--accent);color:#fff;border-radius:7px;height:46px;padding:0 19px;font-size:var(--size);font-weight:700;text-transform:none;transition:background .2s,color .2s}
 .download:hover{background:var(--ink);color:white}
 small{display:block;margin-top:13px;font-size:var(--size);color:var(--muted)}
-section:not([hidden]){animation:reveal .42s ease-out}
-@keyframes reveal{from{opacity:0;transform:translateY(7px)}}
+#features>[aria-live]{display:grid}#features>[aria-live]>section{grid-area:1/1;transition:opacity 1.2s ease}#features>[aria-live]>section[hidden]{display:block;opacity:0;visibility:hidden;pointer-events:none;transition:opacity 1.2s ease,visibility 0s 1.2s}
+
 .stage{display:block;cursor:zoom-in;width:100%}
 .window{display:block;width:min(100%,88svh);margin:auto}
 .window img{display:block;width:100%;height:auto;pointer-events:none}
@@ -53,8 +53,8 @@ section p{text-align:center;max-width:58ch;min-height:3.2em;margin:auto}
 .controls{justify-content:flex-end;gap:14px}
 .controls>button{font-size:var(--size);width:auto;height:36px}
 #dots{margin-right:auto;gap:clamp(3px,.6vw,12px)}
-#dots button{min-width:24px;height:30px;color:var(--muted)}
-#dots [aria-current=true]{color:var(--ink);font-weight:700;box-shadow:inset 0 -2px var(--accent)}
+#dots button{min-width:0;padding:0 5px;height:30px;color:var(--muted)}
+#dots [aria-current=true]{color:var(--ink);font-weight:700;background:linear-gradient(var(--accent),var(--accent)) left bottom/0 2px no-repeat content-box;animation:fill 3.3s linear forwards}#dots.paused [aria-current=true]{animation-play-state:paused}@keyframes fill{to{background-size:100% 2px}}
 #guide,#install{margin-top:var(--gap)}
 .eyebrow,.num,.credit{font-size:var(--size);text-transform:uppercase}
 #guide h2{font-size:var(--title);margin:54px 0 38px}
@@ -80,13 +80,13 @@ article,aside{gap:30px}
 dl{display:block}
 header,.controls{gap:10px}
 #dots{gap:4px}
-#dots button{min-width:0;width:min(5.4vw,30px)}
+#dots button{padding:0 3px}
 .controls>button{width:auto}
 section p{min-height:0}
 }
 @media(max-width:380px){:root{--pad:15px;--label:11px}.controls{gap:5px}header{gap:7px}}
 @media(prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
-@media(prefers-reduced-motion:reduce){section:not([hidden]){animation:none}}
+@media(prefers-reduced-motion:reduce){#features>[aria-live]>section{transition:none!important}}
 #keys{background:white;border-radius:8px;margin-top:var(--gap);padding:var(--pad)}
 #keys h2,summary{font-size:var(--title);font-weight:700}
 #keys p{margin:12px 0 24px}
@@ -119,7 +119,7 @@ section p{min-height:0}
 <section hidden><button class="stage" aria-label="Zoom"><span class="window"><img src="focus.png" alt=""></span></button><h2 data-ko="넓게 보는 미리보기">Give type the full window</h2><p data-ko="양쪽 패널을 접고 창 전체에서 더 많은 서체를 나란히 비교하세요.">Hide both sidebars to compare more samples across the full width of the window.</p></section>
 <section hidden><button class="stage" aria-label="Zoom"><span class="window"><img src="notes.png" alt=""></span></button><h2 data-ko="메모와 태그">Remember why you picked a font</h2><p data-ko="예시 문구를 저장하고 메모에 태그를 달아 프로젝트별로 다시 찾아보세요.">Save a sample phrase and add tags to find the font again by project.</p></section>
 <section hidden><button class="stage" aria-label="Zoom"><span class="window"><img src="export.png" alt=""></span></button><h2 data-ko="PNG와 SVG로 내보내기">Export as PNG or SVG</h2><p data-ko="미리보기 문구를 복사해 디자인에 붙여 넣거나 PNG 또는 SVG 파일로 저장하세요.">Copy a sample straight into your layout or save it as a PNG or SVG file.</p></section>
-</div><div class="row controls"><div id="dots"></div><button aria-label="Previous" data-ko="이전">Prev</button><button aria-label="Next" data-ko="다음">Next</button></div></aside><div id="guide"><div class="eyebrow" data-ko="기능 안내">Features</div><h2 data-ko="08FOSE 사용법">Inside 08FOSE</h2><dl><div><dt class="num" aria-hidden="true">01</dt><dt data-ko="문자별 필터">Filter by script</dt><dd data-ko="한글, 일본어, 라틴 문자 등 작업에 필요한 문자에 따라 서체를 모아 보세요.">Choose Hangul, Japanese or Latin to narrow the grid to the script you need.</dd></div>
+</div><div class="row controls"><div id="dots"></div><button id="play" type="button">Pause</button></div></aside><div id="guide"><div class="eyebrow" data-ko="기능 안내">Features</div><h2 data-ko="08FOSE 사용법">Inside 08FOSE</h2><dl><div><dt class="num" aria-hidden="true">01</dt><dt data-ko="문자별 필터">Filter by script</dt><dd data-ko="한글, 일본어, 라틴 문자 등 작업에 필요한 문자에 따라 서체를 모아 보세요.">Choose Hangul, Japanese or Latin to narrow the grid to the script you need.</dd></div>
 <div><dt class="num" aria-hidden="true">02</dt><dt data-ko="굵기별 필터">Count the weights</dt><dd data-ko="굵기가 2개, 5개, 10개 이상인 서체만 추리거나 가변 서체만 볼 수 있어요.">Find families with at least 2, 5 or 10 weights, or show only variable fonts.</dd></div>
 <div><dt class="num" aria-hidden="true">03</dt><dt data-ko="후보 서체 고정">Pin a shortlist</dt><dd data-ko="마음에 드는 서체를 옆에 고정하세요. P를 누르면 고정한 서체끼리 비교할 수 있어요.">Keep favorites beside the grid while browsing. Press P to compare only pinned fonts.</dd></div>
 <div><dt class="num" aria-hidden="true">04</dt><dt data-ko="메모와 태그">Organize with notes and tags</dt><dd data-ko="어느 작업에 잘 어울렸는지 메모하고 프로젝트별 태그를 붙이세요. N을 누르면 메모가 있는 서체만 보여요.">Record where a typeface worked well. Group fonts by project with tags, or press N to see fonts with notes.</dd></div>
@@ -219,6 +219,21 @@ const dots=slides.map((slide,i)=>{
 })
 modal.onclick=()=>modal.close()
 let current=0
+// Autoplay: the current number's underline fills over 3.3 s, then the next view shows.
+// Moving to another view restarts the fill; Pause and the zoom dialog freeze it in place.
+const toggle=document.querySelector('#play'), dotRow=document.querySelector('#dots')
+let playing=!matchMedia('(prefers-reduced-motion: reduce)').matches
+const live=document.querySelector('#features>[aria-live]')
+function schedule(){dotRow.classList.toggle('paused',!playing||modal.open);live.setAttribute('aria-live',playing?'off':'polite')}
+dotRow.addEventListener('animationend',e=>{if(e.animationName==='fill')move(1)})
+slides.forEach(slide=>slide.querySelector('button').addEventListener('click',schedule))
+function label(){
+ const ko=document.documentElement.lang==='ko'
+ toggle.textContent=playing?(ko?'멈춤':'Pause'):(ko?'재생':'Play')
+}
+toggle.onclick=()=>{playing=!playing;label();schedule()}
+modal.addEventListener('close',schedule)
+label()
 function visibleIndices(){
  return slides.map((_,i)=>i)
 }
@@ -233,16 +248,52 @@ function show(n){
   dots[i].setAttribute('aria-current',i===current)
  })
  document.querySelector('#count').textContent=dots[current].textContent+(document.documentElement.lang==='ko'?' 총 ':' of ')+'0'+indices.length
+ schedule()
 }
 function move(step){
  const list=visibleIndices()
  show(list[(list.indexOf(current)+step+list.length)%list.length])
 }
 show(0)
-document.querySelectorAll('.controls>button').forEach((b,i)=>b.onclick=()=>move(i?1:-1))
+document.querySelectorAll('nav button').forEach(btn=>btn.addEventListener('click',label))
 document.onkeydown=e=>{if(!modal.open&&['ArrowLeft','ArrowRight'].includes(e.key))move(e.key==='ArrowLeft'?-1:1)}
 const panel=document.querySelector('aside')
 let origin
 panel.ontouchstart=e=>origin=e.touches[0].clientX
 panel.ontouchend=e=>{const dx=e.changedTouches[0].clientX-origin;if(Math.abs(dx)>60)move(-Math.sign(dx))}
-</script></body></html>
+</script><script>
+// Intro text scramble: each line flickers through random glyphs, then settles left to right.
+(()=>{
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches) return
+ const latin='ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!#$%&*+-/<=>?@^_~'
+ const hangul='가나다라마바사아자차카타파하거너더러머버서어저처커터퍼허고노도로모보소오조초코토포호구누두루무부수우주추쿠투푸후'
+ const selector='.eyebrow,h1,article h2 span,article h2 em,article p,.download span,.meta a'
+ const pick=pool=>pool[Math.random()*pool.length|0]
+ function scramble(el,delay){
+  const final=[...el.textContent], pool=/[가-힣]/.test(el.textContent)?hangul:latin
+  const token={}; el._scramble=token
+  const block=getComputedStyle(el).display!=='inline'
+  if(block) el.style.minHeight=el.offsetHeight+'px'
+  const step=Math.min(32,640/Math.max(final.length,1))
+  const settle=final.map((_,i)=>delay+i*step+160+Math.random()*200)
+  const end=Math.max(...settle), start=performance.now()
+  let last=-1
+  const frame=now=>{
+   if(el._scramble!==token) return
+   const t=now-start
+   if(t>=end){el.textContent=final.join('');if(block)el.style.minHeight='';return}
+   const tick=Math.floor(t/50)
+   if(tick!==last){
+    last=tick
+    el.textContent=final.map((c,i)=>/\s/.test(c)||t>=settle[i]?c:pick(pool)).join('')
+   }
+   requestAnimationFrame(frame)
+  }
+  requestAnimationFrame(frame)
+ }
+ const run=()=>document.querySelectorAll(selector).forEach((el,i)=>scramble(el,i*90))
+ run()
+ document.querySelectorAll('nav button').forEach(btn=>btn.addEventListener('click',run))
+})()
+</script>
+</body></html>
