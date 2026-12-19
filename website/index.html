@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>08FOSE</title>
+<meta name="description" content="Compare installed Mac fonts with your own text. Filter by script, save favorites and organize typefaces with tags and notes.">
+
+<style>
+@font-face{font-family:"Geist Mono";src:url(fonts/GeistMono-Variable.ttf);font-weight:100 900;font-display:swap}
+@font-face{font-family:"Kakao Big Sans";src:url(fonts/KakaoBigSans-Regular.ttf);font-weight:400;font-display:swap}
+@font-face{font-family:"Kakao Big Sans";src:url(fonts/KakaoBigSans-Bold.ttf);font-weight:700;font-display:swap}
+@font-face{font-family:"Kakao Big Sans";src:url(fonts/KakaoBigSans-ExtraBold.ttf);font-weight:800;font-display:swap}
+
+
+*{box-sizing:border-box}
+:root{--ink:#1c1511;--paper:#fff;--muted:#655f5b;--accent:#ff8500;--family:"Geist Mono",monospace;--spacing:0;--gap:8px;--pad:clamp(22px,2.5vw,48px);--label:12px;--body:14px}
+html[lang=ko]{--family:"Kakao Big Sans",sans-serif;--spacing:-0.02em;--label:14px;--body:16px}
+body{margin:0;padding:var(--gap);background:#e6e3df;color:var(--ink);word-break:keep-all;line-height:1.5;font-size:var(--body)}
+body,body *{font-family:var(--family);letter-spacing:var(--spacing)}
+a,button,summary{color:inherit;font:inherit;text-decoration:none;cursor:pointer;border:0;padding:0;background:none}
+:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+a:hover,button:hover,summary:hover{color:var(--ink);text-decoration:underline;text-decoration-color:var(--accent);text-underline-offset:4px}
+main{display:grid;grid-template-columns:480px minmax(0,1fr);gap:var(--gap);min-height:calc(100svh - 2 * var(--gap))}
+article,aside,#guide,#install{min-width:0;background:var(--paper);border-radius:8px;padding:var(--pad)}
+article,aside{display:flex;flex-direction:column;justify-content:space-between;gap:24px}
+.identity,header,nav,.row,.meta,.controls,#dots{display:flex;align-items:center;gap:20px}
+.identity,header,.row,.meta{font-size:var(--label);line-height:1.4;text-transform:uppercase;min-height:24px}
+.identity,.row,.meta{justify-content:space-between}
+nav{gap:14px}
+nav button,header a{color:var(--muted)}
+nav [aria-pressed=true],header a:first-child{color:var(--ink);font-weight:600}
+#count{margin-left:auto}
+.intro img{display:block;margin:0 auto 17px;border-radius:19.5px}
+.intro{text-align:center;padding:24px 0}
+
+h1,h2,p{margin:0}
+h1{font-size:clamp(44px,4.25vw,78px);font-family:"Geist Mono",monospace;letter-spacing:0;font-weight:300;line-height:1.05;margin-bottom:26px}
+h2{font-size:clamp(18px,1.6vw,28px);font-weight:500;line-height:1.3;text-wrap:balance}
+article h2 span,article h2 em{display:block}
+em{font-style:normal;font-weight:400}
+p,dd,.note{line-height:1.6;color:var(--muted);text-wrap:pretty}
+article p{max-width:39ch;margin:14px auto 26px}
+.download{display:inline-flex;align-items:center;justify-content:center;gap:19px;background:var(--accent);color:#fff;border-radius:7px;height:46px;padding:0 19px;font-size:var(--body);font-weight:600;text-transform:none;transition:background .2s,color .2s}
+.download:hover{background:var(--ink);color:white}
+small{display:block;margin-top:13px;font-size:calc(var(--label) - 1px);color:var(--muted)}
+section:not([hidden]){animation:reveal .42s ease-out}
+@keyframes reveal{from{opacity:0;transform:translateY(7px)}}
+.stage{display:block;cursor:zoom-in;width:100%}
+.window{display:block;width:min(100%,88svh);margin:auto}
+.window img{display:block;width:100%;height:auto;pointer-events:none}
+section h2{margin:28px auto 7px;text-align:center;font-size:clamp(17px,1.4vw,23px)}
+section p{text-align:center;max-width:58ch;min-height:3.2em;margin:auto}
+.controls{justify-content:flex-end;gap:14px}
+.controls>button{font-size:var(--label);width:auto;height:36px}
+#dots{margin-right:auto;gap:clamp(3px,.6vw,12px)}
+#dots button{min-width:24px;height:30px;color:var(--muted)}
+#dots [aria-current=true]{color:var(--ink);font-weight:600;box-shadow:inset 0 -2px var(--accent)}
+#guide,#install{margin-top:var(--gap)}
+.eyebrow,.num,.credit{font-size:var(--label);text-transform:uppercase}
+#guide h2{font-size:clamp(26px,3.4vw,56px);margin:54px 0 38px}
+dl{display:grid;grid-template-columns:1fr 1fr;gap:0 5vw;margin:0}
+dl>div{border-top:1px solid #dedad6;padding:24px 0;display:grid;grid-template-columns:44px 1fr;align-content:start}
+dt{font-weight:600;font-size:calc(var(--body) + 2px)}
+dd{grid-column:2;margin:8px 0 0}
+.num{color:var(--ink);box-shadow:inset 0 -2px var(--accent);width:max-content;align-self:start;margin-top:3px}
+summary{font-weight:500;list-style:none;text-decoration:underline;text-underline-offset:4px;text-decoration-color:var(--accent)}summary::-webkit-details-marker{display:none}.intro small{display:flex;justify-content:center;flex-wrap:wrap;gap:3px 16px}.download:hover{text-decoration:none}
+.note{max-width:64ch;margin-top:15px}
+footer{margin-top:32px;padding-top:24px;border-top:1px solid #dedad6;flex-wrap:wrap}
+.credit{text-transform:none}
+dialog{border:none;background:none;color:white;max-width:98vw;max-height:100svh;padding:0}
+dialog::backdrop{background:#111e}
+dialog button{display:block;margin-left:auto;padding:10px}
+dialog .window{width:min(96vw,134svh);cursor:zoom-out}
+@media(max-width:900px){
+main{grid-template-columns:minmax(0,1fr);min-height:0}
+article,aside{gap:30px}
+.intro{padding:14px 0}
+.window{width:100%}
+dl{display:block}
+header,.controls{gap:10px}
+#dots{gap:4px}
+#dots button{min-width:0;width:min(5.4vw,30px)}
+.controls>button{width:auto}
+section p{min-height:0}
+}
+@media(max-width:380px){:root{--pad:15px;--label:11px}.controls{gap:5px}header{gap:7px}}
+@media(prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+@media(prefers-reduced-motion:reduce){section:not([hidden]){animation:none}}
+#keys{background:white;border-radius:8px;margin-top:var(--gap);padding:var(--pad)}
+#keys h2,summary{font-size:clamp(24px,3vw,46px);font-weight:500}
+#keys p{margin:12px 0 24px}
+#keys dl>div{grid-template-columns:minmax(9em,42%) 1fr;padding:14px 0;gap:8px}
+#keys dt{font-size:inherit}
+#keys dd{margin:0}
+.note{max-width:76ch;display:grid;gap:16px}
+.note a,.policy a{text-decoration:underline}
+.policy{margin-top:26px;border-top:1px solid #dedad6;padding-top:24px}
+.policy p{max-width:76ch;margin-top:10px}
+@media(max-width:520px){#keys dl>div{display:block}#keys dd{margin-top:5px}}
+</style><body>
+
+<main id="home">
+<article><div class="identity"><div class="eyebrow" data-ko="Mac용 서체 탐색기">Font browser for Mac</div><nav aria-label="Language"><button lang="en" aria-pressed="true">EN</button><button lang="ko" aria-pressed="false" data-ko="한국어">KO</button></nav></div><div class="intro"><img src="icon.png" width="81" height="81" alt="">
+
+<h1>08FOSE</h1>
+<h2><span data-ko="한 번 입력하고,">Type it once.</span><em data-ko="모든 서체로 비교하세요.">See it in every font.</em></h2>
+<p data-ko="Mac에 설치된 서체로 제목을 나란히 비교하세요. 마음에 드는 서체를 고정하고 원하는 굵기를 골라 PNG나 SVG로 복사할 수 있어요.">Compare your headline across the fonts on your Mac. Pin your favorites, then copy the winning weight as a PNG or SVG.</p>
+<div class="actions"><a class="download" href="https://github.com/marzipan2025/08FOSE/releases/latest/download/08FOSE.dmg"><span data-ko="Mac용 다운로드">Download for Mac</span></a></div>
+<small><a href="https://github.com/marzipan2025/08FOSE/releases/latest"><span id="release" hidden></span><span id="latest" data-ko="최신 버전">Latest release</span></a> <span id="size">DMG</span> <span data-ko="macOS 13 이상">macOS 13 or later</span> <span data-ko="Apple Silicon 및 Intel">Apple Silicon and Intel</span></small>
+</div>
+<div class="meta"><a href="#guide" data-ko="기능 자세히 보기">All features</a><a href="#keys" data-ko="단축키">Shortcuts</a></div>
+</article>
+<aside id="features"><header><a href="#features" data-ko="앱 화면">App views</a><a href="#guide" data-ko="기능">Features</a><a href="#install" data-ko="설치 안내">Install</a><span id="count"></span></header><div aria-live="polite"><section><button class="stage" aria-label="Zoom"><span class="window"><img src="grid.png" alt=""></span></button><h2 data-ko="서체를 한눈에">Compare fonts side by side</h2><p data-ko="Mac에 설치된 서체마다 같은 문구가 어떻게 달라지는지 비교하세요.">See how each font shapes the same words on your Mac.</p></section>
+<section hidden><button class="stage" aria-label="Zoom"><span class="window"><img src="weights.png" alt=""></span></button><h2 data-ko="굵기별 비교">Compare weights in one view</h2><p data-ko="굵기마다 다른 문장을 입력해 제목과 본문에 어울리는 조합을 찾아보세요.">Try different lines in each weight to find a pairing for your headline and body text.</p></section>
+<section hidden><button class="stage" aria-label="Zoom"><span class="window"><img src="glyph.png" alt=""></span></button><h2 data-ko="글리프 확대">Inspect a single glyph</h2><p data-ko="글자 하나를 확대해 곡선과 획의 끝을 자세히 살펴보세요.">Zoom in on a letter to study its curves and terminals.</p></section>
+<section hidden><button class="stage" aria-label="Zoom"><span class="window"><img src="layout.png" alt=""></span></button><h2 data-ko="미리보기 크기 조절">Adjust the grid</h2><p data-ko="열 수와 글자 크기를 조절해 더 많은 서체를 보거나 세부 형태를 확인하세요.">Change the column count and type size to fit more samples or see finer details.</p></section>
+<section hidden><button class="stage" aria-label="Zoom"><span class="window"><img src="pinned.png" alt=""></span></button><h2 data-ko="후보 서체 고정">Keep favorites in sight</h2><p data-ko="마음에 드는 서체를 사이드바에 고정하고 다른 후보와 비교하세요.">Pin promising fonts in the sidebar while you browse the rest of your collection.</p></section>
+<section hidden><button class="stage" aria-label="Zoom"><span class="window"><img src="focus.png" alt=""></span></button><h2 data-ko="넓게 보는 미리보기">Give type the full window</h2><p data-ko="양쪽 패널을 접고 창 전체에서 더 많은 서체를 나란히 비교하세요.">Hide both sidebars to compare more samples across the full width of the window.</p></section>
+<section hidden><button class="stage" aria-label="Zoom"><span class="window"><img src="notes.png" alt=""></span></button><h2 data-ko="메모와 태그">Remember why you picked a font</h2><p data-ko="예시 문구를 저장하고 메모에 태그를 달아 프로젝트별로 다시 찾아보세요.">Save a sample phrase and add tags to find the font again by project.</p></section>
+<section hidden><button class="stage" aria-label="Zoom"><span class="window"><img src="export.png" alt=""></span></button><h2 data-ko="PNG와 SVG로 내보내기">Export as PNG or SVG</h2><p data-ko="미리보기 문구를 복사해 디자인에 붙여 넣거나 PNG 또는 SVG 파일로 저장하세요.">Copy a sample straight into your layout or save it as a PNG or SVG file.</p></section>
+</div><div class="row controls"><div id="dots"></div><button aria-label="Previous" data-ko="이전">Prev</button><button aria-label="Next" data-ko="다음">Next</button></div></aside></main><div id="guide"><div class="eyebrow" data-ko="기능 안내">Features</div><h2 data-ko="08FOSE 사용법">Inside 08FOSE</h2><dl><div><dt class="num" aria-hidden="true">01</dt><dt data-ko="문자별 필터">Filter by script</dt><dd data-ko="한글, 일본어, 라틴 문자 등 작업에 필요한 문자에 따라 서체를 모아 보세요.">Choose Hangul, Japanese or Latin to narrow the grid to the script you need.</dd></div>
+<div><dt class="num" aria-hidden="true">02</dt><dt data-ko="굵기별 필터">Count the weights</dt><dd data-ko="굵기가 2개, 5개, 10개 이상인 서체만 추리거나 가변 서체만 볼 수 있어요.">Find families with at least 2, 5 or 10 weights, or show only variable fonts.</dd></div>
+<div><dt class="num" aria-hidden="true">03</dt><dt data-ko="후보 서체 고정">Pin a shortlist</dt><dd data-ko="마음에 드는 서체를 옆에 고정하세요. P를 누르면 고정한 서체끼리 비교할 수 있어요.">Keep favorites beside the grid while browsing. Press P to compare only pinned fonts.</dd></div>
+<div><dt class="num" aria-hidden="true">04</dt><dt data-ko="메모와 태그">Organize with notes and tags</dt><dd data-ko="어느 작업에 잘 어울렸는지 메모하고 프로젝트별 태그를 붙이세요. N을 누르면 메모가 있는 서체만 보여요.">Record where a typeface worked well. Group fonts by project with tags, or press N to see fonts with notes.</dd></div>
+<div><dt class="num" aria-hidden="true">05</dt><dt data-ko="삭제 없이 숨기기">Mute without uninstalling</dt><dd data-ko="자주 쓰지 않는 서체는 설치한 채로 숨겨두세요. U로 다시 표시하거나 I로 숨긴 서체만 볼 수 있어요.">Hide fonts you rarely use. Press U to bring them back into view or I to review only muted fonts.</dd></div>
+<div><dt class="num" aria-hidden="true">06</dt><dt data-ko="서체 정보 확인">Inspect a typeface</dt><dd data-ko="굵기별 모양과 파일 형식, 글리프 수, OpenType 기능을 확인하세요. 이름을 복사하거나 Finder에서 파일을 열어볼 수 있어요.">Compare weights and inspect the file format, glyph count and OpenType features. Copy the font name or reveal its file in Finder.</dd></div>
+<div><dt class="num" aria-hidden="true">07</dt><dt data-ko="글리프 확대">Look inside a glyph</dt><dd data-ko="글리프에 포인터를 두고 스페이스 키를 누르면 글자가 확대돼요. Option을 누르면 윤곽선만 볼 수 있어요.">Hold Space over a glyph to enlarge its shape. Hold Option to see just the outline.</dd></div>
+<div><dt class="num" aria-hidden="true">08</dt><dt data-ko="글리프 보관함">Keep a glyph collection</dt><dd data-ko="자주 쓰는 문자와 기호를 사이드바에 모아두고 필요할 때 복사하세요.">Save individual letters and symbols in the sidebar and copy them again when you need them.</dd></div>
+<div><dt class="num" aria-hidden="true">09</dt><dt data-ko="시안에 바로 붙여넣기">Copy a sample as artwork</dt><dd data-ko="원하는 굵기의 문구를 PNG나 SVG로 저장하거나 복사해 시안에 붙여넣으세요.">Save or copy your line as a PNG or SVG at the weight you chose.</dd></div>
+<div><dt class="num" aria-hidden="true">10</dt><dt data-ko="그리드 조정">Adjust the grid</dt><dd data-ko="Command와 좌우 방향키로 열 개수를, Command와 상하 방향키로 글자 크기를 조정하세요.">Use Command and the left or right arrow to change the column count. Use the up or down arrow with Command to resize the text.</dd></div>
+<div><dt class="num" aria-hidden="true">11</dt><dt data-ko="테마와 배경 전환">Preview on different backgrounds</dt><dd data-ko="T로 라이트와 다크 테마를 전환하세요. 숫자 키 1부터 4까지로 배경을 고르고 0으로 기본 배경으로 돌아갈 수 있어요.">Press T to switch between light and dark. Choose a wallpaper with keys 1 to 4 or press 0 for a plain background.</dd></div>
+<div><dt class="num" aria-hidden="true">12</dt><dt data-ko="앱 데이터 백업">Back up your library settings</dt><dd data-ko="앱 데이터를 JSON 파일로 내보내고 다시 불러올 수 있어요. 서체 파일은 백업에 포함되지 않아요.">Export your app data to a JSON file and import it later. Font files stay on your Mac.</dd></div>
+<div><dt class="num" aria-hidden="true">13</dt><dt data-ko="검색과 색인">Search and jump</dt><dd data-ko="서체 이름을 검색하거나 색인에서 첫 글자를 선택해 이동하세요. 필터를 초기화하면 전체 목록으로 돌아갑니다.">Find a family by name or jump to its initial in the alphabetical index. Clear the filters to start over.</dd></div>
+<div><dt class="num" aria-hidden="true">14</dt><dt data-ko="실시간 문구 비교">Live sample text</dt><dd data-ko="하단에 문구를 입력하면 모든 서체에 바로 반영됩니다. 입력창 옆 버튼으로 입력 언어도 바꿀 수 있어요.">Type in the sample bar to update the entire grid. Switch keyboards from the input source button beside it.</dd></div>
+<div><dt class="num" aria-hidden="true">15</dt><dt data-ko="굵기 미리보기">Preview weights</dt><dd data-ko="서체 위에 포인터를 올리면 굵기 변화를 볼 수 있어요. More에서 그리드에 표시할 굵기를 고르세요. VF는 가변 서체입니다.">Hover over a family to preview its weights. Open More to choose a weight for the grid. VF marks variable fonts.</dd></div>
+<div><dt class="num" aria-hidden="true">16</dt><dt data-ko="굵기별 문구 편집">Try a type pairing</dt><dd data-ko="상세 화면에서 굵기별로 문구를 다르게 입력해 보세요. 다른 서체로 이동하면 임시 문구는 사라집니다.">Click a line in the detail view to try different text for each weight. These edits clear when you switch families.</dd></div>
+<div><dt class="num" aria-hidden="true">17</dt><dt data-ko="서체별 문구 저장">Save a specimen</dt><dd data-ko="특정 서체에만 쓸 문구를 저장하면 그리드와 각 굵기에 함께 적용되고 네모 표시가 생깁니다.">Set a specimen to override the shared text for one family. A square marker identifies it in the grid.</dd></div>
+<div><dt class="num" aria-hidden="true">18</dt><dt data-ko="태그로 모아 보기">Browse by tag</dt><dd data-ko="메모에서 단어 앞에 샵을 붙이면 태그가 됩니다. 사이드바에서 태그별로 서체를 모아 보거나 태그 이름을 일괄 변경하세요.">Start a word with a hash in a note to create a tag. Select it in the sidebar to filter fonts or rename it across notes.</dd></div>
+<div><dt class="num" aria-hidden="true">19</dt><dt data-ko="글리프 수집">Build a glyph palette</dt><dd data-ko="굵기를 고르고 글자를 클릭하면 복사와 동시에 목록에 저장됩니다. 다른 앱에서 복사한 한 글자도 추가할 수 있어요.">Choose a weight and click a character to copy and keep it. You can also add a single character copied from another app.</dd></div>
+<div><dt class="num" aria-hidden="true">20</dt><dt data-ko="문자 코드가 없는 글리프">Export unencoded glyphs</dt><dd data-ko="테두리만 있는 칸은 문자로 복사할 수 없어요. Command를 누르고 클릭해 모든 굵기의 문구 끝에 추가한 뒤 이미지로 내보내세요.">Outlined cells cannot be copied as text. Command-click to append a shape to every weight, then export the result as artwork.</dd></div>
+<div><dt class="num" aria-hidden="true">21</dt><dt data-ko="내보내기 색상">Choose the artwork color</dt><dd data-ko="다크 모드에서는 흰색, 라이트 모드에서는 검은색으로 내보냅니다. 다운로드 폴더에 저장하거나 SVG를 Figma에 붙여 넣으세요.">Dark mode exports white artwork and light mode exports black. Save to Downloads or paste SVG vectors into Figma.</dd></div>
+<div><dt class="num" aria-hidden="true">22</dt><dt data-ko="화면 설정">Personalize the window</dt><dd data-ko="양쪽 패널을 따로 접고 시스템 테마에 맞춰 보세요. 애니메이션과 색인 표시도 선택할 수 있어요.">Collapse either sidebar, match the system appearance, and turn motion or the alphabetical index on or off.</dd></div>
+<div><dt class="num" aria-hidden="true">23</dt><dt data-ko="데이터 복원과 초기화">Restore your data</dt><dd data-ko="백업을 기존 데이터와 합치거나 덮어쓸 수 있어요. 전체 초기화는 로컬 데이터를 지우고 앱을 다시 시작합니다.">Merge an imported backup with existing data or replace it. Reset everything clears local data and restarts the app.</dd></div>
+<div><dt class="num" aria-hidden="true">24</dt><dt data-ko="앱과 계정 관리">Manage the app</dt><dd data-ko="설정에서 사용 안내를 다시 보고 GitHub 업데이트와 버전별 변경 사항을 확인하세요. 계정 삭제도 할 수 있어요.">Open Settings to revisit the guide, check GitHub for updates, read release notes or delete your account.</dd></div>
+</dl></div><div id="keys"><h2 data-ko="단축키">Keyboard shortcuts</h2><p data-ko="한 글자 단축키나 그리드 조절 키는 입력창에서 나와 사용하세요.">Leave the text field before using single keys or resizing the grid.</p><dl><div><dt>Command F</dt><dd data-ko="검색창으로 이동">Focus search</dd></div>
+<div><dt>Command ,</dt><dd data-ko="설정 열기와 닫기">Toggle Settings</dd></div>
+<div><dt>P</dt><dd data-ko="고정한 서체만 보기">Pinned fonts only</dd></div>
+<div><dt>N</dt><dd data-ko="메모가 있는 서체만 보기">Fonts with notes only</dd></div>
+<div><dt>U</dt><dd data-ko="숨긴 서체 표시 전환">Show or hide muted fonts</dd></div>
+<div><dt>I</dt><dd data-ko="숨긴 서체만 보기">Muted fonts only</dd></div>
+<div><dt>K</dt><dd data-ko="한글 필터 전환">Toggle Korean</dd></div>
+<div><dt>J</dt><dd data-ko="일본어 필터 전환">Toggle Japanese</dd></div>
+<div><dt>L</dt><dd data-ko="라틴 문자 필터 전환">Toggle Latin</dd></div>
+<div><dt>O</dt><dd data-ko="기타 문자 필터 전환">Toggle other scripts</dd></div>
+<div><dt>T</dt><dd data-ko="라이트와 다크 모드 전환">Switch light and dark themes</dd></div>
+<div><dt>0</dt><dd data-ko="배경 이미지 끄기">Remove wallpaper</dd></div>
+<div><dt>1 2 3 4</dt><dd data-ko="배경 이미지 선택">Choose a wallpaper</dd></div>
+<div><dt>X</dt><dd data-ko="색인 표시 전환">Toggle the index</dd></div>
+<div><dt>[</dt><dd data-ko="왼쪽 패널 열기와 닫기">Toggle the left panel</dd></div>
+<div><dt>]</dt><dd data-ko="오른쪽 패널 열기와 닫기">Toggle the right panel</dd></div>
+<div><dt>Command Left / Right</dt><dd data-ko="왼쪽은 열 수 감소, 오른쪽은 증가">Fewer or more columns</dd></div>
+<div><dt>Command Up / Down</dt><dd data-ko="위는 글자 확대, 아래는 축소">Larger or smaller type</dd></div>
+<div><dt>Left / Right</dt><dd data-ko="이전과 다음 서체 상세 화면 또는 안내 페이지로 이동">Previous or next font in detail view, or page in the guide</dd></div>
+<div><dt>Space</dt><dd data-ko="글리프 위에서 누르고 있으면 확대">Hold over a glyph to magnify it</dd></div>
+<div><dt>Option</dt><dd data-ko="글리프 위에서 누르고 있으면 윤곽 확대">Hold over a glyph to inspect its outline</dd></div>
+<div><dt>Command Click</dt><dd data-ko="모든 굵기의 문구 끝에 글리프 추가">Append a glyph to all samples</dd></div>
+<div><dt>Esc</dt><dd data-ko="편집 종료 또는 열린 화면 닫기">Leave editing or close the active overlay</dd></div>
+</dl></div><div id="install"><details open><summary data-ko="설치 안내">Installation</summary><div class="note"><p data-ko="DMG 파일을 열고 08FOSE를 응용 프로그램 폴더로 옮겨 실행하세요. 인터넷에서 다운로드한 앱이라는 알림이 뜨면 출처를 신뢰할 때만 ‘열기’를 선택하세요.">Open the DMG, move 08FOSE to Applications and open it. If macOS asks you to confirm the download, choose Open only if you trust the source.</p><p data-ko="macOS가 개발자를 확인할 수 없다며 실행을 차단하면 알림을 닫으세요. 받은 파일을 신뢰할 때만 시스템 설정에서 ‘개인정보 보호 및 보안’을 열고 아래로 내려 08FOSE 옆 ‘그래도 열기’를 누르세요. 요청 시 Mac 인증을 마치고 ‘열기’를 선택하세요. macOS가 이 앱에 대한 선택을 기억합니다.">If macOS cannot verify the developer, dismiss the alert. Only if you trust this copy, open System Settings, choose Privacy &amp; Security, scroll to 08FOSE and click Open Anyway. Authenticate if asked, then click Open. macOS remembers this choice for this copy.</p><p data-ko="이용약관을 확인하고 이메일로 받은 인증 코드를 입력하세요.">Review the terms, then verify your email with the code sent to your inbox.</p><a href="https://support.apple.com/102445" data-ko="Apple의 Mac 앱 보안 안내">Apple’s guide to opening apps safely</a></div></details><div class="policy"><h2 data-ko="재배포 금지">No redistribution</h2><p data-ko="개발자의 사전 서면 허가 없이 08FOSE 앱, DMG 파일 또는 수정본을 재배포할 수 없습니다. 공유할 때는 이 페이지의 링크를 이용해 주세요. 서체 사용에는 각 서체의 라이선스가 적용됩니다.">Do not redistribute 08FOSE, its DMG file or modified copies without prior written permission from the developer. Share this page instead. Each font remains subject to its own license.</p></div><footer class="row"><a class="download" href="https://github.com/marzipan2025/08FOSE/releases/latest/download/08FOSE.dmg"><span data-ko="Mac용 다운로드">Download for Mac</span></a><a class="credit" href="https://www.panopt.net/" target="_blank" rel="noopener">panopt.net</a></footer></div><dialog><button aria-label="Close" data-ko="닫기">Close</button><div></div></dialog>
+<script>
+
+async function refreshRelease(){
+ try {
+  const response=await fetch('https://api.github.com/repos/marzipan2025/08FOSE/releases/latest',{signal:AbortSignal.timeout(6000)})
+  if(!response.ok) return
+  const {tag_name,assets}=await response.json()
+  const dmg=assets.find(asset=>asset.name==='08FOSE.dmg' && asset.state==='uploaded')
+  if(!dmg || !(dmg.size>0) || !tag_name) return
+  const version=document.querySelector('#release')
+  version.textContent=tag_name
+  document.querySelector('#size').textContent=(dmg.size/1000000).toFixed(1)+' MB DMG'
+  document.querySelector('#latest').hidden=true
+  version.hidden=false
+ } catch {
+  // Keep the direct download and release notes available offline or at the API rate limit.
+ }
+}
+refreshRelease()
+window.addEventListener('pageshow',event=>{if(event.persisted) refreshRelease()})
+
+const copy=document.querySelectorAll('[data-ko]')
+copy.forEach(el=>el.dataset.en=el.textContent)
+document.querySelectorAll('nav button').forEach(btn=>btn.onclick=()=>{
+ document.documentElement.lang=btn.lang
+ copy.forEach(el=>el.textContent=el.dataset[btn.lang])
+ show(current)
+ const labels={Zoom:'확대',Previous:'이전',Next:'다음',Close:'닫기',Language:'언어'}
+ document.querySelectorAll('[aria-label]').forEach(el=>{
+  const key=el.dataset.original||el.getAttribute('aria-label')
+  if(labels[key]){el.dataset.original=key;el.setAttribute('aria-label',btn.lang==='ko'?labels[key]:key)}
+ })
+ document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',b===btn))
+
+})
+
+const slides=[...document.querySelectorAll('section')], modal=document.querySelector('dialog')
+const dots=slides.map((slide,i)=>{
+ const dot=document.createElement('button')
+ dot.setAttribute('aria-label',String(i+1))
+ dot.textContent=String(i+1).padStart(2,"0")
+ dot.onclick=()=>show(i)
+ document.querySelector('#dots').append(dot)
+ slide.querySelector('button').onclick=()=>{
+ modal.querySelector('div').replaceChildren(slide.querySelector('.window').cloneNode(true))
+ modal.setAttribute('aria-label',slide.querySelector('h2').textContent)
+ modal.showModal()
+ }
+ return dot
+})
+modal.onclick=()=>modal.close()
+let current=0
+function visibleIndices(){
+ return slides.map((_,i)=>i)
+}
+function show(n){
+ const indices=visibleIndices()
+ current=indices.includes(n)?n:0
+ slides.forEach((slide,i)=>{
+  slide.hidden=i!==current
+  dots[i].hidden=!indices.includes(i)
+  dots[i].textContent=String(indices.indexOf(i)+1).padStart(2,'0')
+  dots[i].setAttribute('aria-label',slide.querySelector('h2').textContent)
+  dots[i].setAttribute('aria-current',i===current)
+ })
+ document.querySelector('#count').textContent=dots[current].textContent+(document.documentElement.lang==='ko'?' 총 ':' of ')+'0'+indices.length
+}
+function move(step){
+ const list=visibleIndices()
+ show(list[(list.indexOf(current)+step+list.length)%list.length])
+}
+show(0)
+document.querySelectorAll('.controls>button').forEach((b,i)=>b.onclick=()=>move(i?1:-1))
+document.onkeydown=e=>{if(!modal.open&&['ArrowLeft','ArrowRight'].includes(e.key))move(e.key==='ArrowLeft'?-1:1)}
+const panel=document.querySelector('aside')
+let origin
+panel.ontouchstart=e=>origin=e.touches[0].clientX
+panel.ontouchend=e=>{const dx=e.changedTouches[0].clientX-origin;if(Math.abs(dx)>60)move(-Math.sign(dx))}
+</script></body></html>
