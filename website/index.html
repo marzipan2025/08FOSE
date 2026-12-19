@@ -50,10 +50,10 @@ small{display:block;margin-top:13px;font-size:var(--size);color:var(--muted)}
 .window img{display:block;width:100%;height:auto;pointer-events:none}
 section h2{margin:28px auto 7px;text-align:center;font-size:var(--size)}
 section p{text-align:center;max-width:58ch;min-height:3.2em;margin:auto}
-.controls{justify-content:flex-end;gap:14px}
-.controls>button{font-size:var(--size);width:auto;height:36px}
+.controls{justify-content:flex-end;gap:14px;align-items:flex-end}#dots{align-items:flex-end}
+.controls>button{font-size:var(--size);width:auto;padding-top:20px}
 #dots{margin-right:auto;gap:clamp(3px,.6vw,12px)}
-#dots button{--px:5px;position:relative;min-width:0;padding:0 var(--px);height:30px;color:var(--muted)}#dots button::after{content:'';position:absolute;left:var(--px);right:var(--px);bottom:0;height:2px;background:var(--accent);transform:scaleX(0);transform-origin:left;pointer-events:none}
+#dots button{--px:5px;position:relative;min-width:0;padding:14px var(--px) 0;color:var(--muted)}#dots button::after{content:'';position:absolute;left:var(--px);right:var(--px);bottom:-6px;height:2px;background:var(--accent);transform:scaleX(0);transform-origin:left;pointer-events:none}
 #dots [aria-current=true]{color:var(--ink);font-weight:700}#dots [aria-current=true]::after{animation:fill 3.3s linear forwards}#dots.paused [aria-current=true]::after{animation-play-state:paused}#dots .leaving::after{transform:scaleX(var(--s,1));animation:drain .8s linear forwards}@keyframes fill{from{transform:scaleX(0)}to{transform:scaleX(1)}}@keyframes drain{from{clip-path:inset(0)}to{clip-path:inset(0 0 0 100%)}}
 #guide,#install{margin-top:var(--gap)}
 .eyebrow,.num,.credit{font-size:var(--size);text-transform:uppercase}
