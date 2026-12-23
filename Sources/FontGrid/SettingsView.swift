@@ -124,7 +124,7 @@ struct SettingsOverlay: View {
     // lone string.
     private static let releaseNotes: [(version: String, note: String)] = [
         ("0.9.3",
-         "08FOSE no longer keeps your email address: it is deleted once your code is sent. Sign-up now has a separate privacy notice, also in Korean."),
+         "We no longer keep your email address. It's deleted as soon as your code is sent, and sign-up now has a clear privacy notice."),
         ("0.9.2",
          "On some Macs with macOS 26, the font list left an empty band on the right. It now fills the window."),
         ("0.9.1",
