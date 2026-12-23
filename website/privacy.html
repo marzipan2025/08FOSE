@@ -151,10 +151,14 @@ const buttons=document.querySelectorAll('button')
 function use(lang){
  document.documentElement.lang=lang
  document.querySelectorAll('[data-text]').forEach(el=>el.hidden=el.dataset.text!==lang)
+ document.querySelector('header a').href=lang==='ko'?'/?lang=ko':'/'
+ history.replaceState(null,'','?lang='+lang)
  buttons.forEach(b=>b.setAttribute('aria-pressed',b.dataset.lang===lang))
 }
 buttons.forEach(b=>b.onclick=()=>use(b.dataset.lang))
-use(navigator.language.startsWith('ko')?'ko':'en')
+// From the website: the language in use there. From the app: the browser's.
+const asked=new URLSearchParams(location.search).get('lang')
+use(['ko','en'].includes(asked)?asked:navigator.language.startsWith('ko')?'ko':'en')
 </script>
 </body>
 </html>
