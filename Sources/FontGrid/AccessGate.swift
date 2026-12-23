@@ -6,12 +6,14 @@ import CryptoKit
 // Email sign-up, one account per email.
 //
 // The app has no server of its own. Two Google pieces stand in for one:
-//   - A Google Form takes (Email, Device ID, Code). The script on its
-//     response sheet (Packaging/AccessSheet/Code.gs) keeps a Members tab,
-//     one row per email, and mails the code.
-//   - One tab of that sheet, published as CSV, lists every account as
-//     (email hash, status, device IDs), so the app can check its own
-//     account without any email being public. It also carries
+//   - A Google Form takes (Email, Device ID, Code). A script
+//     (Packaging/AccessSheet/Code.gs) mails the code, keeps a Members tab
+//     keyed by a secret-key hash, and deletes the submission: no address is
+//     stored.
+//   - One tab of that sheet, published as CSV, lists the accounts as
+//     (-, status, device IDs). The app finds its own by this Mac's ID. The
+//     first column holds an email hash while 0.9.2 and older are supported;
+//     this version ignores it. The list also carries
 //     "QUOTA_FULL,yyyy-MM-dd" (Seoul date) once the day's mail is used up.
 //
 // Statuses: Pending, Active, Rejoined (= Active), Inactive (blocked by the
@@ -31,7 +33,6 @@ enum AccessConfig {
     // O/0, I/1 and S/5.
     static let codeAlphabet = Array("2346789ABCDEFGHJKLMNPQRTUVWXYZ")
     static let codeLength = 6
-    static let maxDevices = 5
 
     // The published list lags a few minutes behind the sheet. Right after
     // verifying, a missing row means "not published yet", not "removed".
@@ -72,10 +73,17 @@ final class AccessController: ObservableObject {
     @Published var termsAgreed: Bool = UserDefaults.standard.bool(forKey: Key.termsAgreed) {
         didSet {
             defaults.set(termsAgreed, forKey: Key.termsAgreed)
-            if termsAgreed, message?.text == Self.agreeFirst { message = nil }
+            if termsAgreed, privacyAgreed, message?.text == Self.agreeFirst { message = nil }
         }
     }
-    static let agreeFirst = "Agree to the Terms of Service to continue."
+    /// The Privacy checkbox next to it. Separate consent, also required.
+    @Published var privacyAgreed: Bool = UserDefaults.standard.bool(forKey: Key.privacyAgreed) {
+        didSet {
+            defaults.set(privacyAgreed, forKey: Key.privacyAgreed)
+            if termsAgreed, privacyAgreed, message?.text == Self.agreeFirst { message = nil }
+        }
+    }
+    static let agreeFirst = "Check both boxes to continue."
 
     /// The address this Mac was verified with, for the Account row in Settings.
     var verifiedEmail: String? { defaults.string(forKey: Key.verifiedEmail) }
@@ -91,8 +99,9 @@ final class AccessController: ObservableObject {
         static let blocked = "access.blocked"
         static let lastCheckDay = "access.lastCheckDay"
         static let termsAgreed = "access.termsAgreed"
+        static let privacyAgreed = "access.privacyAgreed"
         static let all = [verifiedEmail, verifiedAt, noticePending, pendingEmail,
-                          pendingCode, pendingAt, blocked, lastCheckDay, termsAgreed]
+                          pendingCode, pendingAt, blocked, lastCheckDay, termsAgreed, privacyAgreed]
     }
 
     let deviceID = AccessController.makeDeviceID()
@@ -160,17 +169,18 @@ final class AccessController: ObservableObject {
         guard let dir = await Self.fetchDirectory() else { return }
         defaults.set(Self.localDay(), forKey: Key.lastCheckDay)
 
-        let account = dir.accounts[Self.hashEmail(email)]
-        if account?.status == "Inactive" {
+        let mine = dir.accounts.filter { $0.devices.contains(deviceID) }
+        let verifiedAt = defaults.object(forKey: Key.verifiedAt) as? Date ?? .distantPast
+        let settled = Date().timeIntervalSince(verifiedAt) > AccessConfig.publishGrace
+        if !mine.isEmpty, mine.allSatisfy({ $0.status == "Inactive" }) {
+            // Just verified with another address: the list may still show this
+            // Mac on the blocked account it left.
+            guard settled || phase == .blocked else { return }
             defaults.set(true, forKey: Key.blocked)
             phase = .blocked
             return
         }
-        let verifiedAt = defaults.object(forKey: Key.verifiedAt) as? Date ?? .distantPast
-        let settled = Date().timeIntervalSince(verifiedAt) > AccessConfig.publishGrace
-        let gone = account == nil || account?.status == "Withdrawn"
-            || !(account?.devices.contains(deviceID) ?? false)
-        if gone && settled {
+        if mine.isEmpty && settled {
             // Withdrawn elsewhere, removed from the sheet, or this Mac taken
             // off the account: sign in again.
             signOut()
@@ -186,6 +196,7 @@ final class AccessController: ObservableObject {
     private func signOut() {
         for key in Key.all { defaults.removeObject(forKey: key) }
         termsAgreed = false
+        privacyAgreed = false
         phase = .email
     }
 
@@ -201,7 +212,7 @@ final class AccessController: ObservableObject {
             message = Message(text: "Enter a valid email address.", isError: true)
             return
         }
-        guard termsAgreed else {
+        guard termsAgreed, privacyAgreed else {
             message = Message(text: Self.agreeFirst, isError: true)
             return
         }
@@ -211,23 +222,11 @@ final class AccessController: ObservableObject {
         let resending = phase == .code(email: email)
         Task {
             defer { busy = false }
-            if let dir = await Self.fetchDirectory() {
-                if dir.quotaFullToday {
-                    message = Message(text: "Too many sign-ups today. Please try again tomorrow.", isError: true)
-                    return
-                }
-                if let account = dir.accounts[Self.hashEmail(email)] {
-                    if account.status == "Inactive" {
-                        message = Message(text: "This account has been blocked.", isError: true)
-                        return
-                    }
-                    if account.status != "Withdrawn",
-                       !account.devices.contains(deviceID),
-                       account.devices.count >= AccessConfig.maxDevices {
-                        message = Message(text: "This account is already used on \(AccessConfig.maxDevices) Macs.", isError: true)
-                        return
-                    }
-                }
+            // A blocked address, or one already on five Macs, can't be told
+            // apart here: the script answers by mail instead of a code.
+            if let dir = await Self.fetchDirectory(), dir.quotaFullToday {
+                message = Message(text: "Too many sign-ups today. Please try again tomorrow.", isError: true)
+                return
             }
             let code = Self.makeCode()
             guard await Self.submit(email: email, device: deviceID, code: code) else {
@@ -294,7 +293,7 @@ final class AccessController: ObservableObject {
         message = nil
     }
 
-    /// Delete Account. The sheet masks the row and marks it Withdrawn; this
+    /// Delete Account. The sheet drops the Mac IDs and marks the row Withdrawn; this
     /// Mac forgets its sign-up and returns to the email screen. Returns false
     /// (and changes nothing) when offline.
     func withdraw() async -> Bool {
@@ -334,7 +333,7 @@ final class AccessController: ObservableObject {
     }
 
     private struct Directory {
-        let accounts: [String: Account]
+        let accounts: [Account]
         let quotaFullToday: Bool
     }
 
@@ -350,7 +349,7 @@ final class AccessController: ObservableObject {
         guard let (data, response) = try? await URLSession.shared.data(for: request),
               (response as? HTTPURLResponse)?.statusCode == 200,
               let text = String(data: data, encoding: .utf8) else { return nil }
-        var accounts: [String: Account] = [:]
+        var accounts: [Account] = []
         var quotaFull = false
         var marked = false
         let today = seoulDay()
@@ -365,7 +364,7 @@ final class AccessController: ObservableObject {
             }
             let devices = fields.count > 2
                 ? Set(fields[2].split(separator: " ").map(String.init)) : []
-            accounts[fields[0]] = Account(status: fields[1], devices: devices)
+            accounts.append(Account(status: fields[1], devices: devices))
         }
         guard marked else { return nil }
         return Directory(accounts: accounts, quotaFullToday: quotaFull)
@@ -399,13 +398,6 @@ final class AccessController: ObservableObject {
         return String((0..<AccessConfig.codeLength).map { _ in
             AccessConfig.codeAlphabet.randomElement(using: &rng)!
         })
-    }
-
-    /// Must match hashEmail in Code.gs.
-    static func hashEmail(_ email: String) -> String {
-        let key = "08FOSE:" + email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        return SHA256.hash(data: Data(key.utf8)).prefix(8)
-            .map { String(format: "%02X", $0) }.joined()
     }
 
     /// The Mac's hardware UUID, hashed so the sheet never holds the raw value.
@@ -466,8 +458,10 @@ struct AccessGateView: View {
     @State private var secondaryHovering = false
     @State private var resendHovering = false
     @State private var changeHovering = false
-    @State private var showingTerms = false
-    @State private var termsLinkHovering = false
+    @State private var showing: AccessDocument? = nil
+    // The app is in English; these two texts also come in Korean.
+    @State private var korean = Locale.preferredLanguages.first?.hasPrefix("ko") ?? false
+    @State private var languageHovering = false
     @State private var closeHovering = false
 
     var body: some View {
@@ -515,7 +509,7 @@ struct AccessGateView: View {
     }
 
     // Everything above the control band. The upper part is reserved for
-    // onboarding art and feature notes; the Terms panel covers it when open.
+    // onboarding art and feature notes; the Terms or Privacy panel covers it when open.
     // The agreement row sits at its foot, under the panel too.
     // The guide area (the artwork's frame, scaled to the popup's width) and,
     // right under it, the agreement row. The guide or the Terms panel sits
@@ -524,8 +518,8 @@ struct AccessGateView: View {
         VStack(spacing: 0) {
             ZStack(alignment: .topLeading) {
                 GuideBackdrop()
-                if showingTerms {
-                    termsPanel
+                if let showing {
+                    documentPanel(showing)
                         .transition(.opacity)
                 } else if access.phase != .blocked {
                     GuideView()
@@ -542,19 +536,31 @@ struct AccessGateView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .animation(.easeOut(duration: 0.15), value: showingTerms)
+        .animation(.easeOut(duration: 0.15), value: showing)
     }
 
     // Title at the top; the text starts 120pt below the popup's top edge and
     // scrolls inside the rest of the area.
-    private var termsPanel: some View {
+    private func documentPanel(_ document: AccessDocument) -> some View {
         ZStack(alignment: .topLeading) {
             HStack(alignment: .top) {
-                Text("Terms of Service")
+                Text(document.title(korean: korean))
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(.primary)
                 Spacer()
-                Button { showingTerms = false } label: {
+                Button { korean.toggle() } label: {
+                    Text(korean ? "English" : "한국어")
+                        .font(.system(size: Theme.bodySize, weight: .medium))
+                        .foregroundStyle(Color.secondary)
+                        .padding(.horizontal, 10)
+                        .frame(height: 26)
+                        .background(Capsule().fill(languageHovering
+                                                   ? Color.primary.opacity(0.12) : Self.neutralFill))
+                }
+                .buttonStyle(.plain)
+                .focusable(false)
+                .onHover { languageHovering = $0 }
+                Button { showing = nil } label: {
                     Image(systemName: "xmark")
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(Color.secondary)
@@ -571,7 +577,8 @@ struct AccessGateView: View {
             .padding(.horizontal, 24)
             // Columns run edge to edge so they scroll out under the sides;
             // the first one starts at the usual 24pt inset.
-            TermsColumns(text: AccessTerms.attributed(), inset: 24)
+            TermsColumns(text: document.attributed(korean: korean), inset: 24)
+                .id("\(document) \(korean)")
                 .frame(height: AccessTerms.blockHeight)
                 .padding(.top, AccessTerms.bodyTop)
         }
@@ -580,40 +587,59 @@ struct AccessGateView: View {
         .contentShape(Rectangle())
     }
 
-    // Checkbox, then "I agree to the Terms of Service" with the last part a
-    // link that opens the panel above.
+    // Two separate consents, each a checkbox and a line whose last part is a
+    // link that opens the text above.
     private var agreeRow: some View {
-        HStack(spacing: 10) {
-            Button { access.termsAgreed.toggle() } label: {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 4)
-                        .fill(access.termsAgreed ? accent.fill : Self.neutralFill)
-                    if access.termsAgreed {
-                        Image(systemName: "checkmark")
-                            .font(.system(size: 10, weight: .bold))
-                            .foregroundStyle(.white)
+        HStack(spacing: 24) {
+            AgreeCheck(isOn: $access.termsAgreed, lead: "I\u{2019}m 14 or older and agree to the ",
+                       link: "Terms of Service") { showing = .terms }
+            AgreeCheck(isOn: $access.privacyAgreed, lead: "I agree to the ",
+                       link: "Privacy Notice") { showing = .privacy }
+        }
+    }
+
+    private struct AgreeCheck: View {
+        @Binding var isOn: Bool
+        let lead: String
+        let link: String
+        let open: () -> Void
+        @Environment(\.accentColors) private var accent
+        @State private var hovering = false
+
+        var body: some View {
+            HStack(spacing: 10) {
+                Button { isOn.toggle() } label: {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 4)
+                            .fill(isOn ? accent.fill : AccessGateView.neutralFill)
+                        if isOn {
+                            Image(systemName: "checkmark")
+                                .font(.system(size: 10, weight: .bold))
+                                .foregroundStyle(.white)
+                        }
                     }
-                }
-                .frame(width: 18, height: 18)
-            }
-            .buttonStyle(.plain)
-            .focusable(false)
-            .accessibilityLabel("Agree to the Terms of Service")
-            .accessibilityValue(access.termsAgreed ? "On" : "Off")
-            HStack(spacing: 0) {
-                Text("I agree to the ")
-                    .foregroundStyle(.secondary)
-                    .onTapGesture { access.termsAgreed.toggle() }
-                Button { showingTerms = true } label: {
-                    Text("Terms of Service")
-                        .foregroundStyle(accent.text)
-                        .underline(true, color: termsLinkHovering ? accent.text : accent.text.opacity(0.4))
+                    .frame(width: 18, height: 18)
                 }
                 .buttonStyle(.plain)
                 .focusable(false)
-                .onHover { termsLinkHovering = $0 }
+                .accessibilityLabel(lead + link)
+                .accessibilityValue(isOn ? "On" : "Off")
+                HStack(spacing: 0) {
+                    Text(lead)
+                        .foregroundStyle(.secondary)
+                        .onTapGesture { isOn.toggle() }
+                    Button(action: open) {
+                        Text(link)
+                            .foregroundStyle(accent.text)
+                            .underline(true, color: hovering ? accent.text : accent.text.opacity(0.4))
+                    }
+                    .buttonStyle(.plain)
+                    .focusable(false)
+                    .onHover { hovering = $0 }
+                }
+                .font(.system(size: Theme.bodySize))
+                .fixedSize()
             }
-            .font(.system(size: Theme.bodySize))
         }
     }
 
@@ -1208,44 +1234,95 @@ enum AccessTerms {
     static let columnGap: CGFloat = 30
     static var blockHeight: CGFloat { lineHeight * CGFloat(linesPerColumn) }
 
-    static let intro = "08FOSE is a free app for browsing the fonts installed on your Mac. By checking the box, you agree to the terms below."
-
-    static let sections: [(title: String, text: String)] = [
-        ("What we collect.", "Your email address, and an ID for your Mac. The Mac ID is made from your Mac's hardware number by a one-way conversion; the hardware number itself is never sent."),
-        ("Why.", "Only to verify that you can use 08FOSE and to manage access, for example to stop an account from using the app. We do not send newsletters or ads, and we do not share or sell your email."),
-        ("Where it is kept.", "In a Google Sheet owned by the 08FOSE developer. Google stores it on its servers, which may be outside your country. Verification codes are sent through Google's mail service."),
-        ("How long.", "Until you delete your account. One account can be used on up to 5 Macs."),
-        ("Deleting your account.", "Settings › Account › Delete account. Your email and Mac IDs are masked right away. A one-way hash of your email is kept so that signing up again with the same address is recognized as rejoining."),
-        ("Blocking.", "The developer may block an account that misuses the app. A blocked account can no longer use 08FOSE."),
-        ("The app itself.", "08FOSE is provided as is, without warranty. Fonts shown in it belong to their owners and are governed by their own licenses."),
-        ("Contact.", "For questions or deletion requests, write to")
-    ]
-    // Ends the text, underlined and linked to a new mail.
     static let contactEmail = "artbrainbyeongsu@gmail.com"
+    static let policyURL = URL(string: "https://08fose.vercel.app/privacy")!
+}
 
+/// The two texts behind the sign-up checkboxes. The full privacy policy is on
+/// the website (website/privacy.html): change what is collected or how long it
+/// is kept in both places.
+enum AccessDocument {
+    case terms, privacy
 
-    static func attributed() -> NSAttributedString {
+    func title(korean: Bool) -> String {
+        switch self {
+        case .terms:   return korean ? "이용약관" : "Terms of Service"
+        case .privacy: return korean ? "개인정보 수집·이용 동의" : "Privacy Notice"
+        }
+    }
+
+    private typealias Part = (title: String, text: String)
+
+    private func parts(korean: Bool) -> [Part] {
+        switch (self, korean) {
+        case (.terms, false): return [
+            ("", "08FOSE is a free app for browsing the fonts installed on your Mac. By checking the box, you agree to the terms below."),
+            ("Who can sign up.", "Anyone aged 14 or older. One account can be used on up to 5 Macs."),
+            ("Blocking.", "The developer may block an account that misuses the app. A blocked account can no longer use 08FOSE."),
+            ("Leaving.", "You can delete your account at any time in Settings › Account."),
+            ("The app itself.", "08FOSE is provided as is, without warranty. Do not redistribute the app without the developer's written permission."),
+            ("Fonts.", "Fonts shown in 08FOSE belong to their owners and are governed by their own licenses."),
+            ("Contact.", "Write to")]
+        case (.terms, true): return [
+            ("", "08FOSE는 Mac에 설치된 서체를 살펴보는 무료 앱입니다. 체크하면 아래 약관에 동의하게 됩니다."),
+            ("가입 대상.", "만 14세 이상이면 가입할 수 있습니다. 한 계정으로 Mac을 5대까지 쓸 수 있습니다."),
+            ("이용 차단.", "앱을 부정하게 이용하는 계정은 개발자가 차단할 수 있으며, 차단된 계정으로는 08FOSE를 쓸 수 없습니다."),
+            ("탈퇴.", "설정(Settings) › Account에서 언제든 계정을 삭제할 수 있습니다."),
+            ("앱.", "08FOSE는 있는 그대로 제공되며 별도의 보증을 하지 않습니다. 개발자의 서면 허가 없이 앱을 재배포할 수 없습니다."),
+            ("서체.", "앱에 표시되는 서체의 권리는 각 권리자에게 있으며, 사용에는 각 서체의 라이선스가 적용됩니다."),
+            ("문의.", "")]
+        case (.privacy, false): return [
+            ("What we collect.", "Your email address, and an ID for your Mac made by a one-way conversion of its hardware number."),
+            ("Why.", "To send your verification code, and to manage access: up to 5 Macs per account, blocking misuse and recognizing a returning member. No newsletters or ads."),
+            ("How long.", "Your email address is deleted from our records right after the mail is sent; the sent mail itself is deleted within about 31 days. What stays is a code made from your address with a secret key, your Mac IDs and sign-up dates, until you delete your account. After that the code and dates are kept for 1 year to recognize you if you return. Sign-ups not verified are deleted after 7 days."),
+            ("Your choice.", "You may decline, but 08FOSE can't be used without signing up."),
+            ("Where.", "On Google's servers, which may be outside your country. A list of Mac IDs and account status, without email addresses, is readable online so the app can check itself."),
+            ("Full policy.", "08fose.vercel.app/privacy"),
+            ("Contact.", "Write to")]
+        case (.privacy, true): return [
+            ("수집 항목.", "이메일 주소, Mac ID(하드웨어 번호를 되돌릴 수 없게 변환한 값)"),
+            ("이용 목적.", "인증 코드 발송과 이용 관리(계정당 Mac 5대 제한, 부정 이용 차단, 재가입 확인). 소식지나 광고는 보내지 않습니다."),
+            ("보유 기간.", "이메일 주소는 메일을 보낸 직후 기록에서 삭제하고, 보낸 메일은 약 31일 안에 삭제합니다. 이메일을 비밀 키로 변환한 값, Mac ID, 가입 일시는 탈퇴할 때까지 보관합니다. 탈퇴 후에는 재가입 확인을 위해 변환값과 일시만 1년간 보관합니다. 인증하지 않은 가입은 7일 뒤 삭제합니다."),
+            ("거부할 권리.", "동의하지 않을 수 있으며, 이 경우 가입할 수 없어 08FOSE를 사용할 수 없습니다."),
+            ("보관 장소.", "해외에 있을 수 있는 Google 서버에 보관합니다. 앱이 이용 상태를 확인할 수 있도록 Mac ID와 계정 상태 목록은 이메일 없이 인터넷에서 읽을 수 있습니다."),
+            ("전체 처리방침.", "08fose.vercel.app/privacy"),
+            ("문의.", "")]
+        }
+    }
+
+    func attributed(korean: Bool) -> NSAttributedString {
         let para = NSMutableParagraphStyle()
-        para.minimumLineHeight = lineHeight
-        para.maximumLineHeight = lineHeight
+        para.minimumLineHeight = AccessTerms.lineHeight
+        para.maximumLineHeight = AccessTerms.lineHeight
+        para.lineBreakStrategy = .hangulWordPriority
         func run(_ s: String, _ weight: NSFont.Weight) -> NSAttributedString {
             NSAttributedString(string: s, attributes: [
-                .font: NSFont.systemFont(ofSize: fontSize, weight: weight),
+                .font: NSFont.systemFont(ofSize: AccessTerms.fontSize, weight: weight),
                 .foregroundColor: NSColor.labelColor,
                 .paragraphStyle: para
             ])
         }
-        let out = NSMutableAttributedString(attributedString: run(intro + " ", .light))
-        for section in sections {
-            out.append(run(section.title + " ", .bold))
-            out.append(run(section.text + " ", .light))
+        func link(_ s: String, _ url: URL?) -> NSAttributedString {
+            let out = NSMutableAttributedString(attributedString: run(s, .light))
+            if let url {
+                out.addAttributes([.link: url, .underlineStyle: NSUnderlineStyle.single.rawValue],
+                                  range: NSRange(location: 0, length: out.length))
+            }
+            return out
         }
-        let mail = NSMutableAttributedString(attributedString: run(contactEmail, .light))
-        if let url = URL(string: "mailto:" + contactEmail) {
-            mail.addAttributes([.link: url,
-                                .underlineStyle: NSUnderlineStyle.single.rawValue],
-                               range: NSRange(location: 0, length: mail.length))
+        let out = NSMutableAttributedString()
+        let policy = "08fose.vercel.app/privacy"
+        for part in parts(korean: korean) {
+            if !part.title.isEmpty { out.append(run(part.title + " ", .bold)) }
+            if part.text == policy {
+                out.append(link(policy, AccessTerms.policyURL))
+                out.append(run(" ", .light))
+            } else if !part.text.isEmpty {
+                out.append(run(part.text + " ", .light))
+            }
         }
+        // Ends the text, underlined and linked to a new mail.
+        let mail = link(AccessTerms.contactEmail, URL(string: "mailto:" + AccessTerms.contactEmail))
         out.append(mail)
         return out
     }

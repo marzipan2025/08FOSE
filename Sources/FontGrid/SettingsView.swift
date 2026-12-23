@@ -123,6 +123,8 @@ struct SettingsOverlay: View {
     // the oldest whenever a release adds one, rather than collapsing this to a
     // lone string.
     private static let releaseNotes: [(version: String, note: String)] = [
+        ("0.9.3",
+         "08FOSE no longer keeps your email address: it is deleted once your code is sent. Sign-up now has a separate privacy notice, also in Korean."),
         ("0.9.2",
          "On some Macs with macOS 26, the font list left an empty band on the right. It now fills the window."),
         ("0.9.1",
@@ -131,8 +133,6 @@ struct SettingsOverlay: View {
          "08FOSE now asks you to sign up with your email, once per Mac. A new user guide walks through every part of the app; find it again in Settings."),
         ("0.8.29",
          "The export button on each weight now copies too: PNG as an image, SVG as editable vectors. Saves go straight to Downloads."),
-        ("0.8.27",
-         "⌘-click any glyph in a font's detail to add it to every weight's sample, even ones with no character of their own."),
     ]
 
     var body: some View {
@@ -570,8 +570,8 @@ struct SettingsOverlay: View {
         }
     }
 
-    // Bottom of Settings: leave 08FOSE's sign-up list. The sheet keeps a
-    // masked row marked 비활성; the raw email and device ID are deleted.
+    // Bottom of Settings: leave 08FOSE's sign-up list. The sheet drops the Mac
+    // IDs at once and the rest of the row after a year (Code.gs).
     private var accountSection: some View {
         SettingsSection("Account") {
             VStack(alignment: .leading, spacing: 6) {
@@ -580,7 +580,7 @@ struct SettingsOverlay: View {
                         Text("Delete account")
                             .font(.system(size: SettingsType.body))
                             .foregroundStyle(.primary)
-                        Text("Removes \(access.verifiedEmail ?? "your email") from the 08FOSE list. To use the app again, you'll need to verify an email.")
+                        Text("Closes the account for \(access.verifiedEmail ?? "your email"). To use the app again, you'll need to verify an email.")
                             .font(.system(size: SettingsType.small))
                             .foregroundStyle(.tertiary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -600,9 +600,13 @@ struct SettingsOverlay: View {
                         Button("Delete Account", role: .destructive) { deleteAccount() }
                         Button("Cancel", role: .cancel) {}
                     } message: {
-                        Text("Your email is removed from the list. Pins, notes and other app data stay on this Mac.")
+                        Text("Your Macs are removed from the account. Pins, notes and other app data stay on this Mac.")
                     }
                 }
+                Link("Privacy Policy", destination: AccessTerms.policyURL)
+                    .font(.system(size: SettingsType.small))
+                    .foregroundStyle(.secondary)
+                    .underline()
                 if let accountError {
                     Text(accountError)
                         .font(.system(size: SettingsType.small))
