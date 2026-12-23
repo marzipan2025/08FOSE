@@ -961,7 +961,7 @@ extension GuideView {
         var closing: (text: String, email: String)? = nil
     }
 
-    static let contactEmail = "artbrainbyeongsu@gmail.com"
+    static let contactEmail = "emile@kakao.com"
 
     // Text stays within 10 lines of the 290-unit column.
     static let sections: [Section] = [
@@ -1234,7 +1234,7 @@ enum AccessTerms {
     static let columnGap: CGFloat = 30
     static var blockHeight: CGFloat { lineHeight * CGFloat(linesPerColumn) }
 
-    static let contactEmail = "artbrainbyeongsu@gmail.com"
+    static let contactEmail = "emile@kakao.com"
     static let policyURL = URL(string: "https://08fose.vercel.app/privacy")!
 }
 
