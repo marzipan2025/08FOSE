@@ -22,7 +22,8 @@
 //   Active     Verified and in use.
 //   Rejoined   Same as Active, but the account had withdrawn before.
 //   Inactive   Blocked by you. No new codes; the app stops on its next check.
-//   Withdrawn  Left from the app's Settings. Deleted after a year.
+//   Withdrawn  Left from the app's Settings, or every Mac moved to another
+//              account (daily cleanup). Deleted after a year.
 //
 // Each submission carries Email, Device ID and Code:
 //   6 characters  Send that code to Email.
@@ -35,6 +36,9 @@
 //   FORM_ID        The sign-up form.
 //   OLD_LIST       'on' while 0.9.2 and older must keep working.
 //   COPIES_DELETED 'yes' once the old raw responses are gone.
+//   req:<member>:<Mac>  When that Mac last asked for a code (ms). A VERIFIED
+//                  is taken only from a Mac with one of these; it goes once
+//                  used, and daily cleanup drops ones older than 7 days.
 
 var MEMBERS = 'Members';
 var PUBLIC = 'blocked';
@@ -45,6 +49,11 @@ var C = { member: 0, status: 1, devices: 2, mail: 3, joined: 4, verified: 5, lef
 var STATUSES = ['Pending', 'Active', 'Rejoined', 'Inactive', 'Withdrawn'];
 var MAX_DEVICES = 5;
 var PENDING_DAYS = 7;
+// How long a code request lets a VERIFIED in. The app sends VERIFIED right
+// after the code is entered (within 5 hours of the request), but a Mac that
+// was offline then sends it later, when it can. Kept as long as a Pending
+// row lives, so a late notice still lands.
+var REQUEST_DAYS = 7;
 var WITHDRAWN_DAYS = 365;
 var DAY = 24 * 60 * 60 * 1000;
 var CODE_SUBJECT = '08FOSE verification code';
@@ -115,7 +124,7 @@ function requestCode(email, device, code) {
 }
 
 function verified(email, device) {
-  // Only a Mac that asked for a code in the last 6 hours can be added, so a
+  // Only a Mac that asked for a code in the last 7 days can be added, so a
   // forged VERIFIED can't fill someone else's five slots.
   if (!requestedBy(email, device)) return;
   var m = members();
@@ -140,6 +149,7 @@ function verified(email, device) {
   set(m, row, C.status, get(m, row, C.left) !== '' ? 'Rejoined' : 'Active');
   set(m, row, C.verified, now);
   if (get(m, row, C.joined) === '') set(m, row, C.joined, now);
+  forgetRequest(email, device);
 }
 
 function withdraw(email, device) {
@@ -218,8 +228,21 @@ function dailyCleanup() {
         set(m, r, C.oldHash, '');
         status = 'Withdrawn';
       }
+      // No Mac left: each one went to another account (or was cleared by
+      // hand). Nothing can use the row, so it ends like a withdrawal: coming
+      // back with this address starts over and is marked Rejoined. Left a day
+      // after the last verification, so a row is never caught mid-change.
+      if ((status === 'Active' || status === 'Rejoined') &&
+          splitDevices(get(m, r, C.devices)).length === 0 &&
+          olderThan(m, r, C.verified, 1, now)) {
+        set(m, r, C.status, 'Withdrawn');
+        set(m, r, C.oldHash, '');
+        set(m, r, C.left, new Date(now));
+        status = 'Withdrawn';
+      }
       if (status === 'Withdrawn' && olderThan(m, r, C.left, WITHDRAWN_DAYS, now)) m.deleteRow(r);
     }
+    forgetOldRequests(now);
     publish();
   });
   // A response whose trigger never ran. The form's old responses are left
@@ -396,12 +419,33 @@ function withLock(work) {
 function get(m, row, col) { return m.getRange(row, col + 1).getValue(); }
 function set(m, row, col, value) { m.getRange(row, col + 1).setValue(value); }
 
+// Code requests live in script properties, not the cache: the cache keeps a
+// value at most 6 hours and may drop it sooner, and a VERIFIED that finds no
+// request is thrown away, leaving a Mac that thinks it signed up.
+function requestKey(email, device) { return 'req:' + memberHash(email) + ':' + device; }
+
 function rememberRequest(email, device) {
-  CacheService.getScriptCache().put('req:' + memberHash(email) + ':' + device, '1', 21600);
+  PropertiesService.getScriptProperties().setProperty(requestKey(email, device), String(Date.now()));
 }
 
 function requestedBy(email, device) {
-  return CacheService.getScriptCache().get('req:' + memberHash(email) + ':' + device) === '1';
+  var key = requestKey(email, device);
+  var at = Number(prop(key) || 0);
+  if (at && Date.now() - at <= REQUEST_DAYS * DAY) return true;
+  // Requests made under the previous script, which kept them in the cache.
+  return CacheService.getScriptCache().get(key) === '1';
+}
+
+function forgetRequest(email, device) {
+  PropertiesService.getScriptProperties().deleteProperty(requestKey(email, device));
+}
+
+function forgetOldRequests(now) {
+  var props = PropertiesService.getScriptProperties();
+  var all = props.getProperties();
+  Object.keys(all).forEach(function (key) {
+    if (key.indexOf('req:') === 0 && now - Number(all[key]) > REQUEST_DAYS * DAY) props.deleteProperty(key);
+  });
 }
 
 function members() {

@@ -123,6 +123,8 @@ struct SettingsOverlay: View {
     // the oldest whenever a release adds one, rather than collapsing this to a
     // lone string.
     private static let releaseNotes: [(version: String, note: String)] = [
+        ("0.9.4",
+         "Sign-up holds steady when your connection drops right after you enter the code, and asking for too many codes now tells you when to try again."),
         ("0.9.3",
          "We no longer keep your email address. It's deleted as soon as your code is sent, and sign-up now has a clear privacy notice."),
         ("0.9.2",
@@ -131,8 +133,6 @@ struct SettingsOverlay: View {
          "Light and Dark can now follow your Mac: turn on Match system appearance in Settings. Light wallpaper 3 is softer, and buttons and search take on Liquid Glass on macOS 26."),
         ("0.9.0",
          "08FOSE now asks you to sign up with your email, once per Mac. A new user guide walks through every part of the app; find it again in Settings."),
-        ("0.8.29",
-         "The export button on each weight now copies too: PNG as an image, SVG as editable vectors. Saves go straight to Downloads."),
     ]
 
     var body: some View {
