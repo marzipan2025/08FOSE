@@ -344,6 +344,7 @@ struct CenterPanel: View {
                 cellHero: cellHero,
                 indexEntries: vm.showFontIndex ? FontIndex.entries(for: displayedFamilies) : nil
             )
+            .id(vm.accountGeneration)
             // Pin to the measured size so the grid can never settle narrower
             // than the panel (GeometryReader top-leads a child that does).
             .frame(width: geo.size.width, height: geo.size.height)

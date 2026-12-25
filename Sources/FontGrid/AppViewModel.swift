@@ -523,6 +523,13 @@ final class AppViewModel: ObservableObject {
         libraryRelay = library.objectWillChange.sink { [weak self] _ in
             self?.objectWillChange.send()
         }
+        // The fallbacks for these depend on whether this copy was a fresh
+        // install. Written down, they come back the same when the account's
+        // data is put away and brought back.
+        let d = UserDefaults.standard
+        if d.object(forKey: "isLightMode") == nil { d.set(isLightMode, forKey: "isLightMode") }
+        if d.object(forKey: Self.lightWallpaperKey) == nil { d.set(lightWallpaper, forKey: Self.lightWallpaperKey) }
+        if d.object(forKey: Self.darkWallpaperKey) == nil { d.set(darkWallpaper, forKey: Self.darkWallpaperKey) }
         observeSystemAppearance()
         syncAppearanceToSystem()
         #if DEBUG
@@ -718,6 +725,53 @@ final class AppViewModel: ObservableObject {
         } else {
             selectedFamily = nil
         }
+    }
+
+    /// Bumped by reloadForAccount, so the grid is rebuilt at that account's
+    /// own scroll position.
+    @Published private(set) var accountGeneration = 0
+
+    // Read every per-account setting again after another account's data took
+    // the live keys (AccountData). What that account never set gets the
+    // first-launch default. Anything open belongs to the account that left.
+    func reloadForAccount() {
+        let d = UserDefaults.standard
+        sampleRevealTask?.cancel()
+        detailOpenToken += 1
+        detailCollapsing = false
+        detailGlyphsVisible = false
+        selectedFamily = nil
+        detailSource = .grid
+        exportMenu = nil
+        renamingTag = nil
+        pendingImport = nil
+        confirmReset = false
+        showSettings = false
+
+        searchQuery = d.string(forKey: Self.searchQueryKey) ?? ""
+        weightFilters = Self.loadWeightFilters()
+        pinnedOnly = d.bool(forKey: Self.pinnedOnlyKey)
+        memoOnly = d.bool(forKey: Self.memoOnlyKey)
+        variablesOnly = d.bool(forKey: Self.variablesOnlyKey)
+        scriptFilter = Self.loadScriptFilter()
+        faceWeight = Self.loadFaceWeight()
+        faceSlant = Self.loadFaceSlant()
+        activeTags = Self.loadActiveTags()
+        mutedFilter = MutedFilter(rawValue: d.string(forKey: Self.mutedFilterKey) ?? "") ?? .shown
+        mutedOnly = d.bool(forKey: Self.mutedOnlyKey)
+        pinsByRecent = d.object(forKey: "pinsByRecent") as? Bool ?? true
+        columnCount = Self.loadColumnCount()
+        previewSizeOffset = d.double(forKey: Self.previewSizeOffsetKey)
+        leftPanelWidth = Self.loadWidth(Self.leftPanelWidthKey, Self.defaultLeftPanelWidth)
+        rightPanelWidth = Self.loadWidth(Self.rightPanelWidthKey, Self.defaultRightPanelWidth)
+        useMotion = d.object(forKey: Self.useMotionKey) as? Bool ?? true
+        showFontIndex = d.object(forKey: Self.showFontIndexKey) as? Bool ?? true
+        darkWallpaper = d.string(forKey: Self.darkWallpaperKey) ?? ""
+        lightWallpaper = d.string(forKey: Self.lightWallpaperKey) ?? Self.defaultLightWallpaper
+        isLightMode = d.object(forKey: "isLightMode") as? Bool ?? true
+        // Last: when on, its didSet takes Light/Dark from macOS.
+        followSystemAppearance = d.object(forKey: Self.followSystemAppearanceKey) as? Bool ?? false
+        accountGeneration += 1
     }
 
     // Wipe ALL persisted state and return every in-memory setting to its

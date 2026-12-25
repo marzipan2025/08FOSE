@@ -9,10 +9,11 @@ final class SampleStore: ObservableObject {
     @Published private(set) var samples: [String: String] = [:]
     private let key = "FontGrid.samples"
 
-    init() {
-        if let saved = UserDefaults.standard.dictionary(forKey: key) as? [String: String] {
-            samples = saved
-        }
+    init() { reload() }
+
+    /// Read again after another account's data took the live keys.
+    func reload() {
+        samples = UserDefaults.standard.dictionary(forKey: key) as? [String: String] ?? [:]
     }
 
     func sample(for name: String) -> String { samples[name] ?? "" }

@@ -282,6 +282,20 @@ struct RootView: View {
                 guard vm.launchUpdate == nil else { return }
                 UpdateCheck.checkDaily(onAvailable: raise)
             }
+            // Another account took over, or this one logged out. An edit in
+            // progress ends first, so it is saved with its own account. The
+            // view model goes before the notes: tags no note carries are
+            // dropped from the filter as the notes change.
+            access.onAccountWillChange = { NSApp.windows.forEach { $0.makeFirstResponder(nil) } }
+            access.onAccountChanged = {
+                vm.reloadForAccount()
+                pins.reload()
+                memos.reload()
+                samples.reload()
+                muted.reload()
+                glyphs.reload()
+                if let toast = toasts.toast { toasts.dismiss(toast.id) }
+            }
             access.start()
             UpdateCheck.showPostUpdateToastIfNeeded(toasts: toasts)
             UpdateCheck.checkOnLaunch(onAvailable: raise)

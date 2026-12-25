@@ -189,6 +189,9 @@ struct FontGridApp: App {
         // Read before anything writes a default, or every launch looks fresh.
         _ = AppViewModel.isFreshInstall
         LegacyKeyMigration.run()
+        // Before any store reads: the live data is the logged-in account's.
+        // On the first launch with separate accounts this only names its owner.
+        if let email = AccessController.savedEmail { AccountData.activate(email) }
     }
 
     var body: some Scene {

@@ -33,11 +33,12 @@ final class GlyphsStore: ObservableObject {
     @Published private(set) var glyphs: [CopiedGlyph] = []
     private let key = "FontGrid.copiedGlyphs"
 
-    init() {
-        guard let data = UserDefaults.standard.data(forKey: key),
-              let saved = try? JSONDecoder().decode([CopiedGlyph].self, from: data)
-        else { return }
-        glyphs = saved
+    init() { reload() }
+
+    /// Read again after another account's data took the live keys.
+    func reload() {
+        glyphs = UserDefaults.standard.data(forKey: key)
+            .flatMap { try? JSONDecoder().decode([CopiedGlyph].self, from: $0) } ?? []
     }
 
     /// Record a copy. An entry already in the list moves to the front instead of

@@ -8,10 +8,11 @@ final class MutedStore: ObservableObject {
     @Published private(set) var names: Set<String> = []
     private let key = "FontGrid.muted"
 
-    init() {
-        if let saved = UserDefaults.standard.array(forKey: key) as? [String] {
-            names = Set(saved)
-        }
+    init() { reload() }
+
+    /// Read again after another account's data took the live keys.
+    func reload() {
+        names = Set(UserDefaults.standard.array(forKey: key) as? [String] ?? [])
     }
 
     func contains(_ name: String) -> Bool { names.contains(name) }

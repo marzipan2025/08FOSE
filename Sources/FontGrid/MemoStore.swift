@@ -5,10 +5,11 @@ final class MemoStore: ObservableObject {
     @Published private(set) var notes: [String: String] = [:]
     private let key = "FontGrid.memos"
 
-    init() {
-        if let saved = UserDefaults.standard.dictionary(forKey: key) as? [String: String] {
-            notes = saved
-        }
+    init() { reload() }
+
+    /// Read again after another account's data took the live keys.
+    func reload() {
+        notes = UserDefaults.standard.dictionary(forKey: key) as? [String: String] ?? [:]
     }
 
     func note(for name: String) -> String { notes[name] ?? "" }

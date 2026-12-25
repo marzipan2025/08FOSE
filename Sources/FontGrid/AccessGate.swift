@@ -93,6 +93,13 @@ final class AccessController: ObservableObject {
 
     /// The address this Mac was verified with, for the Account row in Settings.
     var verifiedEmail: String? { defaults.string(forKey: Key.verifiedEmail) }
+    /// The same, before there is a controller (app launch).
+    static var savedEmail: String? { UserDefaults.standard.string(forKey: Key.verifiedEmail) }
+
+    /// Around every change of the live data (AccountData): just before, to end
+    /// edits in progress, and just after, to reload the stores.
+    var onAccountWillChange: (() -> Void)?
+    var onAccountChanged: (() -> Void)?
 
     private let defaults = UserDefaults.standard
     private enum Key {
@@ -224,11 +231,20 @@ final class AccessController: ObservableObject {
         }
     }
 
+    /// Forgets the sign-up on this Mac and puts the account's data away, so
+    /// the next account doesn't see it.
     private func signOut() {
+        switchData { AccountData.shelve() }
         for key in Key.all { defaults.removeObject(forKey: key) }
         termsAgreed = false
         privacyAgreed = false
         phase = .email
+    }
+
+    private func switchData(_ change: () -> Void) {
+        onAccountWillChange?()
+        change()
+        onAccountChanged?()
     }
 
     // MARK: - Sign-up
@@ -300,6 +316,7 @@ final class AccessController: ObservableObject {
         defaults.removeObject(forKey: Key.pendingCode)
         defaults.removeObject(forKey: Key.pendingAt)
         message = nil
+        switchData { AccountData.activate(email) }
         phase = .verified
         // Tell the sheet now. A dropped connection is retried here a few
         // times, then on every launch, activation and wake (checkIfNewDay)
@@ -353,7 +370,8 @@ final class AccessController: ObservableObject {
     }
 
     /// Log Out. Only this Mac forgets its sign-up; the account and its other
-    /// Macs are untouched, so it needs no connection. The sheet keeps this
+    /// Macs are untouched, so it needs no connection. The account's data waits
+    /// on this Mac for its next log-in (AccountData). The sheet keeps this
     /// Mac's place: verifying the same address again reuses it, and another
     /// address moves the Mac over.
     func logOut() {

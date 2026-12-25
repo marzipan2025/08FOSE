@@ -9,11 +9,12 @@ final class PinsStore: ObservableObject {
     // LegacyKeyMigration before this store is created.
     private let key = "FontGrid.pins"
 
-    init() {
-        if let saved = UserDefaults.standard.array(forKey: key) as? [String] {
-            ordered = saved
-            nameSet = Set(saved)
-        }
+    init() { reload() }
+
+    /// Read again after another account's data took the live keys.
+    func reload() {
+        ordered = UserDefaults.standard.array(forKey: key) as? [String] ?? []
+        nameSet = Set(ordered)
     }
 
     func contains(_ name: String) -> Bool { nameSet.contains(name) }

@@ -124,6 +124,8 @@ struct SettingsOverlay: View {
     // the oldest whenever a release adds one, rather than collapsing this to a
     // lone string.
     private static let releaseNotes: [(version: String, note: String)] = [
+        ("0.9.6",
+         "Each account now has its own pins, notes and settings on this Mac."),
         ("0.9.5",
          "You can now log out, under Account in Settings. Your pins and notes stay on this Mac."),
         ("0.9.4",
@@ -301,7 +303,7 @@ struct SettingsOverlay: View {
                             Button("Reset Everything", role: .destructive) { resetEverything() }
                             Button("Cancel", role: .cancel) {}
                         } message: {
-                            Text("This clears all data and restarts 08FOSE.")
+                            Text("This clears this account's data and restarts 08FOSE. Other accounts on this Mac keep theirs.")
                         }
                 }
             }
@@ -597,7 +599,7 @@ struct SettingsOverlay: View {
                             }
                             Button("Cancel", role: .cancel) {}
                         } message: {
-                            Text("To use the app again, you'll need to verify an email. Pins, notes and other app data stay on this Mac.")
+                            Text("Your pins, notes and settings are kept on this Mac and come back when you log in with the same email. Another email starts with its own.")
                         }
                 }
                 .padding(.bottom, 12)
@@ -626,7 +628,7 @@ struct SettingsOverlay: View {
                         Button("Delete Account", role: .destructive) { deleteAccount() }
                         Button("Cancel", role: .cancel) {}
                     } message: {
-                        Text("Your Macs are removed from the account. Pins, notes and other app data stay on this Mac.")
+                        Text("Your Macs are removed from the account. Pins, notes and settings are kept on this Mac, and come back only if you sign up here again with the same email.")
                     }
                 }
                 Link("Privacy Policy", destination: AccessTerms.policyURL)
@@ -802,8 +804,10 @@ struct SettingsOverlay: View {
         glyphs.clearAll()
         previewText = Self.defaultPreviewText
         let signUp = AccessController.savedState()   // not app data: survives the reset
+        let accounts = AccountData.savedState()      // other accounts' data does too
         vm.resetToDefaults()                  // removePersistentDomain + live defaults
         AccessController.restore(signUp)
+        AccountData.restore(accounts)
         UserDefaults.standard.synchronize()   // flush before the new instance reads
         relaunch()                            // restart into a clean first-launch state
     }
