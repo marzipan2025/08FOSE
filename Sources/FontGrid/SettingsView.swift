@@ -93,6 +93,7 @@ struct SettingsOverlay: View {
     @EnvironmentObject var glyphs: GlyphsStore
     @EnvironmentObject var toasts: ToastCenter
     @EnvironmentObject var access: AccessController
+    @State private var confirmLogOut = false
     @State private var confirmDeleteAccount = false
     @State private var deletingAccount = false
     @State private var accountError: String? = nil
@@ -123,16 +124,12 @@ struct SettingsOverlay: View {
     // the oldest whenever a release adds one, rather than collapsing this to a
     // lone string.
     private static let releaseNotes: [(version: String, note: String)] = [
+        ("0.9.5",
+         "You can now log out, under Account in Settings. Your pins and notes stay on this Mac."),
         ("0.9.4",
          "Sign-up holds steady when your connection drops right after you enter the code, and asking for too many codes now tells you when to try again."),
         ("0.9.3",
          "We no longer keep your email address. It's deleted as soon as your code is sent, and sign-up now has a clear privacy notice."),
-        ("0.9.2",
-         "On some Macs with macOS 26, the font list left an empty band on the right. It now fills the window."),
-        ("0.9.1",
-         "Light and Dark can now follow your Mac: turn on Match system appearance in Settings. Light wallpaper 3 is softer, and buttons and search take on Liquid Glass on macOS 26."),
-        ("0.9.0",
-         "08FOSE now asks you to sign up with your email, once per Mac. A new user guide walks through every part of the app; find it again in Settings."),
     ]
 
     var body: some View {
@@ -575,6 +572,35 @@ struct SettingsOverlay: View {
     private var accountSection: some View {
         SettingsSection("Account") {
             VStack(alignment: .leading, spacing: 6) {
+                HStack(alignment: .firstTextBaseline) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Log out")
+                            .font(.system(size: SettingsType.body))
+                            .foregroundStyle(.primary)
+                        Text("Logs \(access.verifiedEmail ?? "your email") out on this Mac only. The account stays open.")
+                            .font(.system(size: SettingsType.small))
+                            .foregroundStyle(.tertiary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: Self.rowControlGap)
+                    SettingsButton(label: "Log Out") { confirmLogOut = true }
+                        .disabled(deletingAccount)
+                        .offset(y: 6)
+                        .confirmationDialog(
+                            "Log out of 08FOSE?",
+                            isPresented: $confirmLogOut,
+                            titleVisibility: .visible
+                        ) {
+                            Button("Log Out") {
+                                access.logOut()
+                                vm.showSettings = false
+                            }
+                            Button("Cancel", role: .cancel) {}
+                        } message: {
+                            Text("To use the app again, you'll need to verify an email. Pins, notes and other app data stay on this Mac.")
+                        }
+                }
+                .padding(.bottom, 12)
                 HStack(alignment: .firstTextBaseline) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Delete account")

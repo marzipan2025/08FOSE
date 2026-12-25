@@ -3,7 +3,7 @@ import AppKit
 
 enum Theme {
     // App
-    static let appVersion = "0.9.4"
+    static let appVersion = "0.9.5"
 
     // Panels
     static let panelDefaultWidth: CGFloat = 240

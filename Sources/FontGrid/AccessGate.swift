@@ -182,6 +182,8 @@ final class AccessController: ObservableObject {
         noticeInFlight = true
         defer { noticeInFlight = false }
         guard await Self.submit(email: email, device: deviceID, code: Self.verifiedMarker) else { return false }
+        // Logged out (or on to another address) while it was on its way.
+        guard verifiedEmail == email else { return false }
         defaults.set(false, forKey: Key.noticePending)
         defaults.set(Date(), forKey: Key.verifiedAt)   // restart the grace
         return true
@@ -190,10 +192,12 @@ final class AccessController: ObservableObject {
     /// Silent: no spinner, no message unless something changes. Offline or
     /// any failure leaves things as they are and the next trigger tries again.
     private func checkAccount() async {
-        guard verifiedEmail != nil else { return }
+        guard let email = verifiedEmail else { return }
         // The sheet never heard about this Mac's verification: tell it first.
         guard await sendPendingNotice() else { return }
         guard let dir = await Self.fetchDirectory() else { return }
+        // Logged out while the list was loading: nothing left to check.
+        guard verifiedEmail == email else { return }
         defaults.set(Self.localDay(), forKey: Key.lastCheckDay)
 
         let mine = dir.accounts.filter { $0.devices.contains(deviceID) }
@@ -345,6 +349,19 @@ final class AccessController: ObservableObject {
     /// a different address.
     func useAnotherEmail() {
         signOut()
+        message = nil
+    }
+
+    /// Log Out. Only this Mac forgets its sign-up; the account and its other
+    /// Macs are untouched, so it needs no connection. The sheet keeps this
+    /// Mac's place: verifying the same address again reuses it, and another
+    /// address moves the Mac over.
+    func logOut() {
+        // The script still counts the mails it sent this hour, so the app
+        // has to as well (see mailsPerHour).
+        let sendLog = defaults.object(forKey: Key.sendLog)
+        signOut()
+        if let sendLog { defaults.set(sendLog, forKey: Key.sendLog) }
         message = nil
     }
 
