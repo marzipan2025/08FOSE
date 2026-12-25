@@ -43,9 +43,15 @@ enum AccessConfig {
     // with 200 — is not the list, and must never read as "account removed".
     static let directoryMarker = "08FOSE_DIRECTORY"
 
-    // The script accepts VERIFIED for 6 hours after a code request; the app
-    // stops accepting the code a little earlier so the two never disagree.
+    // How long a mailed code can be entered. The script takes the VERIFIED
+    // that follows for 7 days after the request, so a Mac that was offline at
+    // that moment can still deliver it later.
     static let codeLifetime: TimeInterval = 5 * 60 * 60
+
+    // The script mails one address at most 5 times an hour and drops the
+    // rest without a word. The app keeps the same count so it can say so
+    // instead of showing "sent" for a mail that never goes out.
+    static let mailsPerHour = 5
 }
 
 @MainActor
@@ -100,12 +106,16 @@ final class AccessController: ObservableObject {
         static let lastCheckDay = "access.lastCheckDay"
         static let termsAgreed = "access.termsAgreed"
         static let privacyAgreed = "access.privacyAgreed"
+        static let sendLog = "access.sendLog"
         static let all = [verifiedEmail, verifiedAt, noticePending, pendingEmail,
-                          pendingCode, pendingAt, blocked, lastCheckDay, termsAgreed, privacyAgreed]
+                          pendingCode, pendingAt, blocked, lastCheckDay, termsAgreed, privacyAgreed,
+                          sendLog]
     }
 
     let deviceID = AccessController.makeDeviceID()
     private var observers: [NSObjectProtocol] = []
+    // A VERIFIED notice on its way, so overlapping triggers send it once.
+    private var noticeInFlight = false
 
     init() {
         let d = UserDefaults.standard
@@ -152,20 +162,37 @@ final class AccessController: ObservableObject {
 
     private func checkIfNewDay() {
         guard phase == .verified || phase == .blocked else { return }
-        guard defaults.string(forKey: Key.lastCheckDay) != Self.localDay() else { return }
-        Task { await checkAccount() }
+        // A verification the sheet hasn't heard about can't wait for the daily
+        // check: the script takes it only for a while after the code request.
+        // Every trigger (launch, activation, wake) tries again until it lands;
+        // the daily check sends it first itself.
+        if defaults.string(forKey: Key.lastCheckDay) != Self.localDay() {
+            Task { await checkAccount() }
+        } else if defaults.bool(forKey: Key.noticePending) {
+            Task { await sendPendingNotice() }
+        }
+    }
+
+    /// Tells the sheet this Mac verified, if it hasn't heard yet. False while
+    /// the notice is still owed (offline, or already being sent).
+    @discardableResult
+    private func sendPendingNotice() async -> Bool {
+        guard defaults.bool(forKey: Key.noticePending) else { return true }
+        guard let email = verifiedEmail, !noticeInFlight else { return false }
+        noticeInFlight = true
+        defer { noticeInFlight = false }
+        guard await Self.submit(email: email, device: deviceID, code: Self.verifiedMarker) else { return false }
+        defaults.set(false, forKey: Key.noticePending)
+        defaults.set(Date(), forKey: Key.verifiedAt)   // restart the grace
+        return true
     }
 
     /// Silent: no spinner, no message unless something changes. Offline or
     /// any failure leaves things as they are and the next trigger tries again.
     private func checkAccount() async {
-        guard let email = verifiedEmail else { return }
+        guard verifiedEmail != nil else { return }
         // The sheet never heard about this Mac's verification: tell it first.
-        if defaults.bool(forKey: Key.noticePending) {
-            guard await Self.submit(email: email, device: deviceID, code: Self.verifiedMarker) else { return }
-            defaults.set(false, forKey: Key.noticePending)
-            defaults.set(Date(), forKey: Key.verifiedAt)   // restart the grace
-        }
+        guard await sendPendingNotice() else { return }
         guard let dir = await Self.fetchDirectory() else { return }
         defaults.set(Self.localDay(), forKey: Key.lastCheckDay)
 
@@ -217,9 +244,15 @@ final class AccessController: ObservableObject {
             return
         }
         guard !busy else { return }
+        let resending = phase == .code(email: email)
+        let sent = recentSends(to: email)
+        if sent.count >= AccessConfig.mailsPerHour, let oldest = sent.min() {
+            let minutes = max(1, Int((oldest.addingTimeInterval(3600).timeIntervalSinceNow / 60).rounded(.up)))
+            message = Message(text: "Too many codes for this address. Try again in \(minutes) min.", isError: true)
+            return
+        }
         busy = true
         message = nil
-        let resending = phase == .code(email: email)
         Task {
             defer { busy = false }
             // A blocked address, or one already on five Macs, can't be told
@@ -233,6 +266,7 @@ final class AccessController: ObservableObject {
                 message = Message(text: "Couldn't send the code. Check your connection and try again.", isError: true)
                 return
             }
+            recordSend(to: email)
             defaults.set(email, forKey: Key.pendingEmail)
             defaults.set(code, forKey: Key.pendingCode)
             defaults.set(Date(), forKey: Key.pendingAt)
@@ -263,16 +297,37 @@ final class AccessController: ObservableObject {
         defaults.removeObject(forKey: Key.pendingAt)
         message = nil
         phase = .verified
-        let device = deviceID
+        // Tell the sheet now. A dropped connection is retried here a few
+        // times, then on every launch, activation and wake (checkIfNewDay)
+        // until it lands; the script takes it for 7 days.
         Task {
-            if await Self.submit(email: email, device: device, code: Self.verifiedMarker) {
-                defaults.set(false, forKey: Key.noticePending)
+            for delay: UInt64 in [0, 10, 60, 300] {
+                if delay > 0 { try? await Task.sleep(nanoseconds: delay * 1_000_000_000) }
+                if await sendPendingNotice() || !defaults.bool(forKey: Key.noticePending) { return }
             }
         }
     }
 
-    /// A code older than the script's window would pass here and then be
-    /// turned away by the sheet. No timestamp (never happens) counts as old.
+    /// When this Mac asked the script to mail `email` within the last hour.
+    private func recentSends(to email: String) -> [Date] {
+        let log = defaults.dictionary(forKey: Key.sendLog) as? [String: [Double]] ?? [:]
+        let hourAgo = Date().timeIntervalSince1970 - 3600
+        return (log[email.lowercased()] ?? []).filter { $0 > hourAgo }.map { Date(timeIntervalSince1970: $0) }
+    }
+
+    private func recordSend(to email: String) {
+        let hourAgo = Date().timeIntervalSince1970 - 3600
+        var log = (defaults.dictionary(forKey: Key.sendLog) as? [String: [Double]] ?? [:])
+            .compactMapValues { times -> [Double]? in
+                let kept = times.filter { $0 > hourAgo }
+                return kept.isEmpty ? nil : kept
+            }
+        log[email.lowercased(), default: []].append(Date().timeIntervalSince1970)
+        defaults.set(log, forKey: Key.sendLog)
+    }
+
+    /// A mailed code is good for `codeLifetime`. No timestamp (never happens)
+    /// counts as old.
     private var pendingCodeExpired: Bool {
         let at = defaults.object(forKey: Key.pendingAt) as? Date ?? .distantPast
         return Date().timeIntervalSince(at) > AccessConfig.codeLifetime
